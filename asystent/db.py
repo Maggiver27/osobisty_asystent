@@ -39,7 +39,9 @@ class Database:
     def alembic_config(self) -> AlembicConfig:
         cfg = AlembicConfig()
         cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-        cfg.set_main_option("sqlalchemy.url", self.engine.url.render_as_string(hide_password=False))
+        # Alembic czyta opcje przez ConfigParser, w którym „%” jest znakiem specjalnym; na Windows ścieżka
+        # ma dwukropek (C:), który w URL-u bywa kodowany jako %3A. Budujemy URL sami i podwajamy „%”.
+        cfg.set_main_option("sqlalchemy.url", f"sqlite:///{self.path.as_posix()}".replace("%", "%%"))
         return cfg
 
     def current_revision(self) -> str | None:

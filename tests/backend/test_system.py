@@ -76,3 +76,14 @@ def test_backup_is_a_readable_copy(tmp_path):
     assert restored.current_revision() == db.head_revision()
     db.dispose()
     restored.dispose()
+
+
+def test_alembic_config_survives_windows_style_paths(tmp_path):
+    # Na Windows ścieżka ma „C:”, a w nazwach katalogów może być „%”; ConfigParser nie może się na tym wyłożyć.
+    weird = tmp_path / "C%3A" / "dane 100%"
+    db = Database(weird / "x.db")
+    cfg = db.alembic_config()
+    assert cfg.get_main_option("sqlalchemy.url").endswith("dane 100%/x.db")
+    db.migrate(weird / "backups")
+    assert db.current_revision() == db.head_revision()
+    db.dispose()
