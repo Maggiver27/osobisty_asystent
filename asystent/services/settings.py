@@ -18,8 +18,8 @@ DASHBOARD_CARDS = (
     "inbox",
     "next_meeting",
     "commitments",
-    "smart_planning",
     "shifts",
+    "smart_planning",
     "activity",
 )
 

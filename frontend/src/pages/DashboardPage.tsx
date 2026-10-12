@@ -1,0 +1,65 @@
+import { Sparkles } from "lucide-react";
+
+import { ActivityCard } from "../cards/ActivityCard";
+import { AgendaCard } from "../cards/AgendaCard";
+import { BriefingCard } from "../cards/BriefingCard";
+import { CommitmentsCard } from "../cards/CommitmentsCard";
+import { InboxCard } from "../cards/InboxCard";
+import { NextMeetingCard } from "../cards/NextMeetingCard";
+import { ShiftsCard } from "../cards/ShiftsCard";
+import { SmartPlanningCard } from "../cards/SmartPlanningCard";
+import { TasksCard } from "../cards/TasksCard";
+import { ErrorBox, Loading } from "../components/States";
+import { useT } from "../lib/i18n";
+import { useDashboard } from "../lib/queries";
+import type { CardId, Dashboard, Settings } from "../lib/types";
+import { useNow } from "../lib/useNow";
+
+export function DashboardPage({ settings }: { settings: Settings }) {
+  const t = useT();
+  const dashboard = useDashboard();
+  const now = useNow(30_000);
+  const tz = settings["location.timezone"];
+
+  if (dashboard.isPending) return <Loading />;
+  if (dashboard.isError) return <ErrorBox onRetry={() => dashboard.refetch()} />;
+  const data = dashboard.data;
+
+  const render: Record<CardId, (d: Dashboard) => React.ReactNode> = {
+    briefing: (d) => <BriefingCard data={d.briefing} name={settings["profile.name"]} now={now} tz={tz} />,
+    agenda: (d) => <AgendaCard items={d.agenda} now={now} tz={tz} />,
+    tasks: (d) => <TasksCard tasks={d.tasks} now={now} tz={tz} />,
+    inbox: (d) => <InboxCard inbox={d.inbox} now={now} tz={tz} />,
+    next_meeting: (d) => <NextMeetingCard meeting={d.next_meeting} now={now} tz={tz} />,
+    commitments: (d) => <CommitmentsCard data={d.commitments} now={now} tz={tz} />,
+    smart_planning: (d) => <SmartPlanningCard data={d.smart_planning} tz={tz} />,
+    shifts: () => <ShiftsCard now={now} tz={tz} />,
+    activity: (d) => <ActivityCard items={d.activity} now={now} tz={tz} />,
+  };
+
+  return (
+    <div className="px-4 pb-24 md:px-6 md:pb-6">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+        <div className="lg:w-[32%]">
+          <h1 className="font-display text-[28px] font-light tracking-[0.14em] uppercase md:text-[38px]">{t("hero.title")}</h1>
+          <p className="text-[15px] text-text-dim md:text-[17px]">{t("hero.subtitle")}</p>
+        </div>
+        <div className="glass flex flex-1 items-center gap-4 px-5 py-3.5 lg:max-w-[560px]" data-testid="assistant-bubble">
+          <Sparkles className="h-6 w-6 shrink-0 text-glow" />
+          <p className="text-[14.5px] leading-snug">„{data.briefing.message}”</p>
+        </div>
+        <p className="hidden text-right text-[11.5px] leading-snug tracking-[0.12em] text-text-dim uppercase xl:ml-auto xl:block xl:max-w-[220px]">{t("hero.motto")}</p>
+      </div>
+      {data.demo && <p className="mb-3 text-[12px] text-warm/90">{t("demo.banner")}</p>}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="dashboard-grid">
+        {settings["dashboard.cards"]
+          .filter((card) => card.visible)
+          .map((card) => (
+            <div key={card.id} className="flex min-h-0 [&>section]:flex-1">
+              {render[card.id](data)}
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
