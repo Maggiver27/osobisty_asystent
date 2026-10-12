@@ -263,3 +263,37 @@ def test_next_action(logged_in, ollama):
 def test_ai_requires_login(client):
     assert client.get("/api/ai/status").status_code == 401
     assert client.post("/api/ai/chat", json={"text": "x"}).status_code == 401
+
+
+def test_ai_eval_scores_models(logged_in, ollama):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from asystent.services import ai_eval
+
+    tomorrow = (datetime.now(ZoneInfo("Europe/London")).date() + timedelta(days=1)).isoformat()
+    cases = [ai_eval.Case("Dodaj zadanie kupić mleko na jutro", ("dodaj_zadanie",), {"tytul": "mleko", "termin": "{jutro}"}), ai_eval.Case("Cześć!", ())]
+    ollama.say(
+        {"type": "tool", "tool": "dodaj_zadanie", "args": {"tytul": "Kupić mleko", "termin": tomorrow}},
+        {"type": "answer", "text": "Cześć!"},
+        {"type": "tool", "tool": "dodaj_zadanie", "args": {"tytul": "Mleko", "termin": "2020-01-01"}},
+        {"type": "tool", "tool": "zadania", "args": {}},
+    )
+    state = logged_in.app.state
+    services = ai_agent.Services(ollama_url="http://ollama", holidays=state.holidays, ollama_transport=state.ollama_transport)
+    with state.db.session() as session:
+        report = ai_eval.run(session, services, ["bielik:11b", "gemma3:12b"], cases)
+    good, bad = report["results"]
+    assert (good["tool_accuracy"], good["args_accuracy"]) == (1.0, 1.0)
+    assert (bad["tool_accuracy"], bad["args_accuracy"]) == (0.5, 0.0) and bad["cases"][0]["bad_args"] == ["termin"]
+    assert logged_in.get("/api/tasks", params={"view": "all"}).json()["tasks"] == []  # sprawdzian niczego nie wykonuje
+    assert len(ai_eval.CASES) >= 20
+
+
+def test_ai_eval_cli_without_ollama(tmp_path, monkeypatch, capsys):
+    from asystent.__main__ import main
+
+    monkeypatch.setenv("ASYSTENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ASYSTENT_OLLAMA_URL", "http://127.0.0.1:9")
+    assert main(["ai-eval"]) == 1
+    assert "Ollama nie odpowiada" in capsys.readouterr().err

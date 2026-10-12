@@ -1,8 +1,8 @@
 # Osobisty asystent
 
-Prywatny asystent działający na Twoim komputerze w domu: grafik zmian (jak My Shift Planner, tylko z większą swobodą) i własny kalendarz, a w kolejnych etapach zadania i projekty, poczta, spotkania, notatki i lokalne AI na Twojej Ollamie. Panel otwierasz na komputerze i w telefonie.
+Prywatny asystent działający na Twoim komputerze w domu: grafik zmian (jak My Shift Planner, tylko z większą swobodą), własny kalendarz, zadania i projekty z planerem oraz asystent AI na Twojej Ollamie. W kolejnych etapach dojdą konta (Google, Outlook, Proton), poczta, spotkania i notatki. Panel otwierasz na komputerze i w telefonie.
 
-**Stan:** gotowe są etap 0 (podstawa: serwer, logowanie, panel jak na mockupie, instalator), etap 1 (grafik zmian, powiadomienia na telefon, kopie zapasowe) i etap 2 (własny kalendarz, także w natywnej aplikacji telefonu). Co dokładnie działa, a co jeszcze nie, pokazują kolumny „Status” w [`docs/funkcje/02-kalendarz.md`](docs/funkcje/02-kalendarz.md) i [`docs/funkcje/40-punktow.md`](docs/funkcje/40-punktow.md). Pełny plan opisuje [`docs/plan-budowy.md`](docs/plan-budowy.md).
+**Stan:** gotowe są etap 0 (podstawa: serwer, logowanie, panel jak na mockupie, instalator), etap 1 (grafik zmian, powiadomienia na telefon, kopie zapasowe), etap 2 (własny kalendarz, także w natywnej aplikacji telefonu), etap 4 (zadania, projekty, nawyki, cele, planer) i etap 5 (asystent AI na lokalnej Ollamie). Co dokładnie działa, a co jeszcze nie, pokazują kolumny „Status” w [`docs/funkcje/02-kalendarz.md`](docs/funkcje/02-kalendarz.md) , [`docs/funkcje/13-asystent-ai.md`](docs/funkcje/13-asystent-ai.md) i [`docs/funkcje/40-punktow.md`](docs/funkcje/40-punktow.md). Pełny plan opisuje [`docs/plan-budowy.md`](docs/plan-budowy.md).
 
 ## Instalacja (Windows 11)
 
@@ -43,6 +43,39 @@ Na pulpicie grafik widać w pasku górnym („Na zmianie: Dzień do 18:00”), w
 - **Ustawienia kalendarza** (ikona suwaków): kalendarze (kolor, domyślne przypomnienia, widoczność w telefonie), import i eksport `.ics`, link tylko do odczytu („szczegóły” albo „tylko zajętość”), subskrypcje z internetu (szkoła, sport), kategorie, szablony, kosz (30 dni) i historia zmian z „Cofnij”.
 
 Przypomnienia z wydarzeń przychodzą na telefon przez ntfy (niżej), a w kalendarzu telefonu także jako zwykłe alarmy.
+
+## Zadania i projekty
+
+**Zadania** w menu. Działają jak kalendarz: wszystko dodajesz i zmieniasz sam, a telefon widzi je przez CalDAV (listy zadań w aplikacji kalendarza / Zadania).
+
+- **Szybkie dodawanie**: „jutro 9 zadzwoń do Tomka p1 #Dom @telefon 15min”, „co 2 tygodnie podlać kwiaty”, „w każdy wolny dzień siłownia”, „po ukończeniu co 3 dni…”. Podgląd pokazuje, co zostało rozpoznane.
+- **Widoki**: Skrzynka, Dziś, Nadchodzące, Mój dzień (z 3 najważniejszymi), Następne działania, Czekam na, Kiedyś / może, Zaległe; układ lista, tablica, tabela, macierz Eisenhowera, miesiąc i Gantt.
+- **Filtry**: `dziś | zaległe & p1`, `#Dom & @telefon`, `7 dni & !@czekam`, `energia: niska` – zapisujesz je jako własne widoki.
+- **Projekty**: sekcje, statusy, pola własne, limity WIP, zależności (FS/SS/FF z przerwą), Gantt ze ścieżką krytyczną, plan bazowy, raport (postęp, burndown, ryzyka), szablony.
+- **Nawyki i cele**: passa i statystyki nawyków, cele z postępem z zadań; **przegląd tygodnia** krok po kroku.
+- **Planer**: wolny czas wg grafiku (dojazd, sen po nocce, wydarzenia z buforami), propozycje bloków na kilka dni i „Zastosuj”, szukanie terminu („2 h w tym tygodniu”).
+- **Ustawienia zadań**: godziny planera, reguły („gdy ukończone → …”), szablony, import z Todoist (token API albo CSV), eksport JSON / CSV / Markdown / `.ics`, kosz i historia z „Cofnij”.
+
+## Asystent AI (lokalnie, na Twojej Ollamie)
+
+**Asystent** w menu (albo okrągły przycisk w rogu, albo Ctrl+K → „Zapytaj asystenta”).
+
+1. Zainstaluj [Ollamę](https://ollama.com) (jeśli używasz jej już z AEGIS, asystent korzysta z tej samej) i pobierz model, np.:
+   ```powershell
+   ollama pull qwen3:14b     # rozmowa i narzędzia
+   ollama pull gemma3:12b    # odczyt grafiku ze zdjęcia
+   ```
+2. **Asystent → Ustawienia AI**: widać, czy Ollama działa i jakie modele są zainstalowane. Model możesz wybrać albo zostawić „Automatycznie”. Bielik też działa – z protokołem narzędzi „JSON”.
+3. Pytaj zwykłym językiem, po polsku albo angielsku: „kiedy mam najbliższy wolny weekend?”, „ile zarobię w listopadzie?”, „dodaj zadanie kupić mleko na jutro”, „wpisz urlop 20–24 listopada”, „przypomnij mi jutro o 18 o leku”, „zaplanuj mi zadania na 3 dni”.
+
+Asystent **tylko proponuje** zmiany. Pod odpowiedzią widzisz kartę z podglądem i przyciski **Zatwierdź / Odrzuć**. Uprawnienia ustawiasz osobno dla zadań, kalendarza, grafiku, planera, przypomnień i usuwania: **Wyłączone**, **Pytaj mnie** albo **Rób sam** (usuwanie zawsze wymaga zatwierdzenia). Każde działanie trafia do **Dziennika**, którego nie da się po cichu zmienić (przycisk „Sprawdź spójność”).
+
+- **Grafik ze zdjęcia**: zdjęcie albo zrzut grafiku z pracy → model odczytuje dni i kody → widzisz różnice z obecnym grafikiem → zapisujesz zaznaczone dni.
+- **Briefing dnia** w dymku na pulpicie: zmiana, zadania, wydarzenia, zaległe; opcjonalnie pisany przez AI.
+- **Chmura (opcjonalnie)**: tryb „Hybryda” lub „Chmura” z Twoim kluczem API Anthropic, z miesięcznym limitem kosztów. Prywatne wydarzenia i zadania nie są wysyłane. Bez klucza nic nie wychodzi z komputera.
+- **Sprawdzian modeli** na Twojej karcie: `python -m asystent ai-eval --model qwen3:14b --model gemma3:12b` (Windows: `C:\OsobistyAsystent\.venv\Scripts\python -m asystent ai-eval …`). Pokazuje, który model najlepiej rozumie polecenia i jak szybko odpowiada.
+
+Adres Ollamy zmienisz zmienną środowiskową `ASYSTENT_OLLAMA_URL` (domyślnie `http://127.0.0.1:11434`).
 
 ## Powiadomienia na telefon (ntfy)
 
@@ -105,7 +138,7 @@ npm run typecheck && npm test && npm run build
 npx playwright test                   # testy w przeglądarce: komputer i telefon
 ```
 
-Inne polecenia serwera: `python -m asystent set-password` (nowe hasło z konsoli), `migrate`, `backup`, `restore PLIK`.
+Inne polecenia serwera: `python -m asystent set-password` (nowe hasło z konsoli), `migrate`, `backup`, `restore PLIK`, `ai-eval [--model M]` (sprawdzian modeli AI).
 Rdzeń grafiku (`shift_planner/`) ma też własne polecenie: `python -m shift_planner --list-templates`.
 
 ## Dokumenty

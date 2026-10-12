@@ -1,4 +1,4 @@
-"""Uruchamianie: python -m asystent [serve | set-password | migrate | backup | restore PLIK]."""
+"""Uruchamianie: python -m asystent [serve | set-password | migrate | backup | restore PLIK | ai-eval [--model M]]."""
 
 from __future__ import annotations
 
@@ -82,15 +82,53 @@ def _restore(config: Config, file: str | None) -> int:
     return 0
 
 
+def _ai_eval(config: Config, models: list[str], output: str | None) -> int:
+    """AI-13: sprawdzian modeli z Ollamy na zestawie poleceń PL/EN (nic nie jest wykonywane)."""
+    import json
+
+    from .services import ai_agent, ai_eval, settings
+    from .services.ai_llm import LlmError
+    from .services.holidays import HolidayService
+    from .services.weather import WeatherService
+
+    db = Database(config.db_path)
+    db.migrate(config.backup_dir)
+    services = ai_agent.Services(ollama_url=config.ollama_url, holidays=HolidayService(config.data_dir / "holidays-uk.json"), weather=WeatherService(config.weather_url))
+
+    def progress(model: str, row: dict) -> None:
+        mark = "OK " if row["args_ok"] else ("~  " if row["tool_ok"] else "ŹLE")
+        print(f"  [{mark}] {model:<24} {row['seconds']:>5.1f} s  {row['text'][:48]:<48} → {row['tool'] or '(odpowiedź)'} {row['error'] or ''}")
+
+    with db.session() as session:
+        try:
+            report = ai_eval.run(session, services, models or [settings.get(session, "ai.model")], progress=progress)
+        except LlmError as error:
+            print(f"Błąd: {error}", file=sys.stderr)
+            return 1
+    print()
+    print(f"{'model':<28}{'narzędzie':>10}{'argumenty':>11}{'śr. czas':>10}  natywne")
+    for result in report["results"]:
+        print(f"{result['model']:<28}{result['tool_accuracy']:>10.0%}{result['args_accuracy']:>11.0%}{result['avg_seconds']:>9.1f}s  {'tak' if result['native_tools'] else 'nie (JSON)'}")
+    if output:
+        with open(output, "w", encoding="utf-8") as handle:
+            json.dump(report, handle, ensure_ascii=False, indent=2)
+        print(f"Szczegóły: {output}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m asystent", description="Osobisty asystent")
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "set-password", "migrate", "backup", "restore"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "set-password", "migrate", "backup", "restore", "ai-eval"])
     parser.add_argument("file", nargs="?", help="plik kopii (dla restore)")
+    parser.add_argument("--model", action="append", default=[], help="model z Ollamy do sprawdzianu (można podać kilka razy)")
+    parser.add_argument("--output", help="zapis wyników sprawdzianu do pliku JSON")
     args = parser.parse_args(argv)
     config = Config.from_env()
     config.data_dir.mkdir(parents=True, exist_ok=True)
     if args.command == "restore":
         return _restore(config, args.file)
+    if args.command == "ai-eval":
+        return _ai_eval(config, args.model, args.output)
     commands = {"serve": _serve, "set-password": _set_password, "migrate": _migrate, "backup": _backup}
     return commands[args.command](config)
 

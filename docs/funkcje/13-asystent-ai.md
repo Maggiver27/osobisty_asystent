@@ -70,24 +70,35 @@ Modele wymieniasz w ustawieniach jednym kliknięciem, bo cała reszta systemu od
 
 ## Funkcje
 
-| ID | Funkcja | Szczegóły |
-|---|---|---|
-| AI-01 | Tryby | lokalny / hybryda / chmura, globalnie i per zadanie (np. maile lokalnie, trudne pytania w chmurze) |
-| AI-02 | Czat | dymek z mockupu na pulpicie, pełny ekran rozmowy, telefon; opcjonalnie Telegram |
-| AI-03 | Polecenia → podgląd → zatwierdzenie | AI zamienia zdanie na konkretne działanie (schemat JSON). Kod sprawdza poprawność, Ty widzisz podgląd, a zapis następuje według [uprawnień](17-bezpieczenstwo-uprawnienia.md). |
-| AI-04 | Narzędzia | grafik, kalendarz, zadania, planer, poczta, zobowiązania, kontakty, notatki, wyszukiwanie; każde z twardym zakresem uprawnień |
-| AI-05 | Odpowiedzi ze źródłami | „masz wolne 18–21.10 (grafik)”, „Sarah prosiła o raport (mail z 10.10)” |
-| AI-06 | Kontekst rozmowy | „przesuń to na jutro”, „drugi termin” odnoszą się do tego, o czym mowa |
-| AI-07 | PL / EN | odpowiada w języku pytania; maile i szkice w języku rozmówcy |
-| AI-08 | Grafik ze zdjęcia | zdjęcie lub PDF grafiku z pracy → tabela → podgląd → zatwierdzenie; lokalnie przez OCR + model, w chmurze lepsza jakość (Twój wybór) |
-| AI-09 | Pytania o wszystko | „kiedy mam następny wolny weekend i czy coś wtedy mam?”, „ile zarobię w listopadzie?” |
-| AI-10 | Licznik i limit | dla chmury: koszt dzienny i miesięczny na panelu, limit; po przekroczeniu przejście na tryb lokalny |
-| AI-11 | Prywatność | konta, foldery, kalendarze i notatki oznaczone „prywatne” nigdy nie idą do chmury |
-| AI-12 | Dziennik | każde działanie AI z wejściem, wynikiem i decyzją widoczne w Aktywności asystenta |
-| AI-13 | Testy jakości | zestaw ok. 200 poleceń i maili po polsku i angielsku, uruchamiany przy każdej zmianie modelu lub instrukcji |
-| AI-14 | Bez internetu | w trybie lokalnym asystent działa także bez internetu (poza synchronizacją kont) |
-| AI-15 | Wspólna Ollama z AEGIS | korzysta z Twojej istniejącej Ollamy i modeli; zadania w tle o niskim priorytecie; status karty i modelu na panelu |
-| AI-16 | Wybór modelu per zadanie | np. Bielik do polskich maili, Gemma 3 do zdjęć, większy model do „zaplanuj mi tydzień” |
+| ID | Funkcja | Szczegóły | Status |
+|---|---|---|---|
+| AI-01 | Tryby | lokalny / hybryda / chmura, globalnie i per zadanie (np. maile lokalnie, trudne pytania w chmurze) | 🔨 tryby lokalny / hybryda / chmura działają globalnie; w hybrydzie „mocniejszy model” dla pojedynczego pytania; tryb per rodzaj zadania: z pocztą (etap 6) |
+| AI-02 | Czat | dymek z mockupu na pulpicie, pełny ekran rozmowy, telefon; opcjonalnie Telegram | 🔨 dymek na pulpicie z briefingiem, pełny ekran rozmowy z historią, telefon (PWA), Ctrl+K „Zapytaj asystenta”; Telegram: etap 11 |
+| AI-03 | Polecenia → podgląd → zatwierdzenie | AI zamienia zdanie na konkretne działanie (schemat JSON). Kod sprawdza poprawność, Ty widzisz podgląd, a zapis następuje według [uprawnień](17-bezpieczenstwo-uprawnienia.md). | ✅ propozycja z podglądem, kod sprawdza argumenty, zatwierdzasz dokładnie tę treść (skrót SHA-256), ważność 24 h |
+| AI-04 | Narzędzia | grafik, kalendarz, zadania, planer, poczta, zobowiązania, kontakty, notatki, wyszukiwanie; każde z twardym zakresem uprawnień | 🔨 18 narzędzi: grafik, wolne dni, kalendarz, zadania, wolny czas, dzień, wypłata, pogoda, „co teraz”, dodaj/przesuń/odhacz zadanie, dodaj/przesuń/usuń wydarzenie, zmiana w grafiku, przypomnienie, planer; poczta, kontakty, notatki: etapy 6–7 |
+| AI-05 | Odpowiedzi ze źródłami | „masz wolne 18–21.10 (grafik)”, „Sarah prosiła o raport (mail z 10.10)” | ✅ źródła przy każdej odpowiedzi (grafik, kalendarz, zadania, planer) |
+| AI-06 | Kontekst rozmowy | „przesuń to na jutro”, „drugi termin” odnoszą się do tego, o czym mowa | ✅ ostatnie 12 wiadomości rozmowy w kontekście |
+| AI-07 | PL / EN | odpowiada w języku pytania; maile i szkice w języku rozmówcy | ✅ odpowiada w języku pytania |
+| AI-08 | Grafik ze zdjęcia | zdjęcie lub PDF grafiku z pracy → tabela → podgląd → zatwierdzenie; lokalnie przez OCR + model, w chmurze lepsza jakość (Twój wybór) | 🔨 zdjęcie lub zrzut → tabela dni → różnice z obecnym grafikiem → zapis zaznaczonych; PDF: później |
+| AI-09 | Pytania o wszystko | „kiedy mam następny wolny weekend i czy coś wtedy mam?”, „ile zarobię w listopadzie?” | ✅ pytania o grafik, wolne, kalendarz, zadania, wypłatę i pogodę |
+| AI-10 | Licznik i limit | dla chmury: koszt dzienny i miesięczny na panelu, limit; po przekroczeniu przejście na tryb lokalny | ✅ koszt dzienny i miesięczny, limit; po przekroczeniu model lokalny |
+| AI-11 | Prywatność | konta, foldery, kalendarze i notatki oznaczone „prywatne” nigdy nie idą do chmury | ✅ prywatne wydarzenia i zadania nie idą do chmury (tylko „Zajęty”); konta i foldery: etap 6 |
+| AI-12 | Dziennik | każde działanie AI z wejściem, wynikiem i decyzją widoczne w Aktywności asystenta | ✅ dziennik tylko do dopisywania z łańcuchem skrótów i sprawdzaniem spójności, „Aktywność asystenta” na pulpicie |
+| AI-13 | Testy jakości | zestaw ok. 200 poleceń i maili po polsku i angielsku, uruchamiany przy każdej zmianie modelu lub instrukcji | 🔨 `python -m asystent ai-eval` – 26 poleceń PL/EN (narzędzie, argumenty, czas), porównanie kilku modeli; maile: etap 6 |
+| AI-14 | Bez internetu | w trybie lokalnym asystent działa także bez internetu (poza synchronizacją kont) | ✅ tryb lokalny nie potrzebuje internetu |
+| AI-15 | Wspólna Ollama z AEGIS | korzysta z Twojej istniejącej Ollamy i modeli; zadania w tle o niskim priorytecie; status karty i modelu na panelu | 🔨 korzysta z istniejącej Ollamy, pokazuje zainstalowane i załadowane modele; zadania w tle: etap 6 |
+| AI-16 | Wybór modelu per zadanie | np. Bielik do polskich maili, Gemma 3 do zdjęć, większy model do „zaplanuj mi tydzień” | 🔨 osobny model do rozmowy i do zdjęć; więcej rodzajów: etap 6 |
+
+Oznaczenia: ✅ zbudowane (etap 5), 🔨 częściowo, reszta w podanym etapie.
+
+### Uprawnienia (BEZ-03/05)
+Dla każdego rodzaju działania wybierasz **Wyłączone**, **Pytaj mnie** albo **Rób sam**: zadania, kalendarz, grafik, planer, przypomnienia, usuwanie. Domyślnie wszystko „Pytaj mnie”, przypomnienia „Rób sam”. Usuwanie nigdy nie może być „Rób sam”.
+
+### Jak sprawdzić model na swoim komputerze
+```
+python -m asystent ai-eval --model qwen3:14b --model gemma3:12b --output wyniki.json
+```
+Pokazuje dla każdego modelu odsetek trafionych narzędzi, poprawnych argumentów i średni czas odpowiedzi. Nic nie jest wykonywane.
 
 ## Bezpieczeństwo
 - AI nie ma bezpośredniego dostępu do kont. Proponuje działania, które sprawdza kod i zatwierdzasz Ty.

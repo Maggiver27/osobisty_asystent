@@ -122,7 +122,7 @@ Jakość lokalnego AI zależy od karty graficznej. Szczegóły i progi sprzętow
 
 Każdy etap kończy się PR-em: testy, zrzuty ekranu, opis. Ty oglądasz efekt i dopiero wtedy idziemy dalej.
 
-**Stan (12.10.2026):** etapy 0, 1 i 2 zbudowane. W etapie 2 część dodatków jest jeszcze częściowa (np. kopiuj/wklej wydarzeń, zaznaczanie kilku, oś czasu kalendarzy obok siebie, godziny pracy poza grafikiem); dokładną listę ma kolumna „Status” w [kalendarzu](funkcje/02-kalendarz.md). Następny jest etap 3 (Google, Outlook, import z My Shift Planner).
+**Stan (12.10.2026):** zbudowane etapy 0, 1, 2, 4 i 5 (asystent AI na Ollamie). Część dodatków jest częściowa – dokładne listy mają kolumny „Status” w [kalendarzu](funkcje/02-kalendarz.md), [asystencie AI](funkcje/13-asystent-ai.md) i [40 punktach](funkcje/40-punktow.md). Następne są etapy 3 i 6 (konta Google / Outlook / Proton, synchronizacja kalendarzy, poczta, zobowiązania), które podłączysz własnymi kontami.
 
 | Etap | Zakres | Gotowe, gdy |
 |---|---|---|
