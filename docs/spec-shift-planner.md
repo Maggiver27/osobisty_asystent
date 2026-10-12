@@ -73,7 +73,8 @@ Rozszerzenia modelu w etapie 1, potrzebne do funkcji z §2:
 - **`ShiftType.weekday_times`**: opcjonalne godziny dla wybranych dni tygodnia (np. sobota 08–16).
 - **`Override.start/end`**: własne godziny na ten jeden dzień, także częściowy urlop. `Override.counterpart` wskazuje osobę przy zamianie (rejestr zamian).
 - **`LeaveAllowance`**: rok urlopowy, pula dni lub godzin, przeniesienie.
-- **`PayRules`**: stawka bazowa, okna i mnożniki dodatków, okres rozliczeniowy (tydzień / 4 tygodnie / miesiąc).
+- **`PayRules`**: stawka bazowa, okna i mnożniki dodatków, okres rozliczeniowy (tydzień / 4 tygodnie / miesiąc). Ma `valid_from`, więc podwyżka od danej daty nie zmienia wyliczeń za wcześniejsze okresy.
+- **Historia zmian**: każda zmiana typów, wzorców, wyjątków i stawek trafia do historii z możliwością cofnięcia.
 
 Docelowy schemat SQLite:
 
