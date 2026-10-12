@@ -608,3 +608,15 @@ class ProjectNote(Base):
     level: Mapped[str] = mapped_column(String(10), default="")  # ryzyko: low | medium | high
     day: Mapped[str] = mapped_column(String(10), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class TaskTombstone(Base):
+    """Ślad po zadaniu, które zniknęło z listy w telefonie (przeniesione do innej listy albo usunięte na stałe)."""
+
+    __tablename__ = "task_tombstones"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    list_key: Mapped[str] = mapped_column(String(20), index=True)  # „inbox” albo id projektu
+    dav_name: Mapped[str] = mapped_column(String(255))
+    token: Mapped[int] = mapped_column(Integer, index=True)
+    deleted_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

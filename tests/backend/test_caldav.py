@@ -92,7 +92,7 @@ def test_discovery_and_auth(logged_in, phone, client):
     assert root.find(f".//{C}calendar-home-set/{D}href").text == "/dav/calendars/"
     cal = calendar_path(logged_in)
     root = propfind(phone, "/dav/calendars/", "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><ical:calendar-color/>", depth="1")
-    assert hrefs(root) == ["/dav/calendars/", cal]
+    assert hrefs(root) == ["/dav/calendars/", cal, "/dav/calendars/zadania-inbox/"]  # kalendarz + lista zadań
     calendar = root.findall(f"{D}response")[1]
     assert calendar.find(f".//{D}resourcetype/{C}calendar") is not None
     assert calendar.findtext(f".//{D}displayname") == "Mój kalendarz"
@@ -213,7 +213,7 @@ def test_real_caldav_client(config, fake_ntfy, logged_in):
         with caldav.DAVClient(url=f"http://127.0.0.1:{port}/", username="asystent", password=password) as client:
             principal = client.principal()
             calendars = principal.calendars()
-            assert [c.get_display_name() for c in calendars] == ["Mój kalendarz"]
+            assert [c.get_display_name() for c in calendars] == ["Mój kalendarz", "Skrzynka zadań"]
             calendar = calendars[0]
             calendar.save_event(PHONE_EVENT)
             events = calendar.search(start=datetime(2026, 10, 1), end=datetime(2026, 12, 1), event=True, expand=False)

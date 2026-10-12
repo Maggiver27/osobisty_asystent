@@ -29,6 +29,7 @@ from ..models import (
     TaskRule,
     TaskSection,
     TaskTemplate,
+    TaskTombstone,
     TimeEntry,
     utcnow,
 )
@@ -588,6 +589,16 @@ def _touch(task: Task, token: int) -> None:
     task.changed_token = token
 
 
+def list_key(project_id: int | None) -> str:
+    return str(project_id) if project_id else "inbox"
+
+
+def record_move(db: Session, task: Task, old_project_id: int | None, token: int) -> None:
+    """Zadanie przeszło do innej listy: telefon musi je usunąć ze starej (ślad dla synchronizacji CalDAV)."""
+    if old_project_id != task.project_id and task.dav_name:
+        db.add(TaskTombstone(list_key=list_key(old_project_id), dav_name=task.dav_name, token=token, deleted_at=utcnow()))
+
+
 def create_task(db: Session, data: dict, source: str = "user", group: Changes | None = None) -> Task:
     values = clean_task(db, data)
     uid = str(data.get("uid") or f"{uuid.uuid4()}@osobisty-asystent")
@@ -641,11 +652,16 @@ def update_task(db: Session, task_id: int, data: dict, source: str = "user", sum
         if not _status_done(project, values["status"]) and not is_open(task):
             values["completed_at"] = None
         group.update("task.task", task, values)
+    token = _bump(db, old_project, task.project_id)
     if values["project_id"] != old_project:
         # podzadania idą razem z rodzicem
         for child in _children(db, task.id):
+            child_old = child.project_id
             group.update("task.task", child, {"project_id": values["project_id"], "section_id": None})
-    _touch(task, _bump(db, old_project, task.project_id))
+            _touch(child, token)
+            record_move(db, child, child_old, token)
+    _touch(task, token)
+    record_move(db, task, old_project, token)
     db.commit()
     return task
 
@@ -672,9 +688,12 @@ def bulk_update(db: Session, ids: list[int], data: dict, source: str = "user") -
         if add_labels or remove_labels:
             labels = [x for x in task.labels if x.casefold() not in remove_labels]
             changes_for["labels"] = labels + [x for x in add_labels if x.casefold() not in {y.casefold() for y in labels}]
+        old_project = task.project_id
         values = clean_task(db, changes_for, task)
         group.update("task.task", task, values)
-        _touch(task, _bump(db, task.project_id))
+        token = _bump(db, old_project, task.project_id)
+        _touch(task, token)
+        record_move(db, task, old_project, token)
     db.commit()
     return len(ids)
 
@@ -741,7 +760,10 @@ def purge(db: Session, now: datetime | None = None) -> int:
     """Kosz po 30 dniach: usuwa na stałe (bez historii, tak jak opróżnianie kosza)."""
     limit = (now or utcnow()) - timedelta(days=TRASH_DAYS)
     count = 0
+    token = (db.scalar(select(func.max(Task.changed_token))) or 0) + 1
     for task in db.scalars(select(Task).where(Task.deleted_at.is_not(None), Task.deleted_at < limit)):
+        if task.dav_name:
+            db.add(TaskTombstone(list_key=list_key(task.project_id), dav_name=task.dav_name, token=token, deleted_at=utcnow()))
         db.delete(task)
         count += 1
     for project in db.scalars(select(TaskProject).where(TaskProject.deleted_at.is_not(None), TaskProject.deleted_at < limit)):
@@ -1008,6 +1030,7 @@ def start_timer(db: Session, task_id: int, kind: str = "timer") -> TimeEntry:
     entry = group.create("task.time", TimeEntry(task_id=task_id, started_at=utcnow(), kind=kind))
     if task.status == "todo":
         group.update("task.task", task, {"status": "doing"})
+        _touch(task, _bump(db, task.project_id))
     db.commit()
     return entry
 
@@ -1100,6 +1123,9 @@ def undo(db: Session, group_id: str) -> str:
                 task = db.get(Task, row.entity_id)
                 if task is not None:
                     task.changed_token = token
+                    left = (row.after or {}).get("project_id")
+                    if row.action == "update" and left != task.project_id:
+                        record_move(db, task, left, token)
                     if task.project_id and (project := db.get(TaskProject, task.project_id)) is not None:
                         project.sync_token += 1
 

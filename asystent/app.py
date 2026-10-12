@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from . import __version__
-from .api import auth_routes, caldav, calendar_routes, notify_routes, settings_routes, shift_routes, system_routes, task_routes
+from .api import auth_routes, caldav, caldav_tasks, calendar_routes, notify_routes, settings_routes, shift_routes, system_routes, task_routes
 from .config import Config
 from .db import Database
 from .services import jobs as background
@@ -70,6 +70,7 @@ def create_app(
     app.include_router(calendar_routes.public)
     app.include_router(task_routes.router)
     app.include_router(caldav.manage)
+    app.include_router(caldav_tasks.router)  # przed caldav.router: /dav/calendars/zadania-… to nie numer kalendarza
     app.include_router(caldav.router)
     _mount_frontend(app, config.frontend_dist)
     return app

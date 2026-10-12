@@ -1,4 +1,4 @@
-"""Serwer CalDAV: Twój kalendarz w natywnej aplikacji telefonu (Android przez DAVx⁵, iPhone: konto CalDAV).
+"""Serwer CalDAV: Twój kalendarz (i listy zadań, zob. caldav_tasks) w natywnej aplikacji telefonu (Android przez DAVx⁵, iPhone: konto CalDAV).
 
 Adres: https://<komputer>.<sieć>.ts.net/ (telefon sam znajdzie /.well-known/caldav), użytkownik „asystent”,
 hasło: hasło aplikacji z Ustawień. Obsługiwane: PROPFIND, REPORT (calendar-query, calendar-multiget,
@@ -332,6 +332,9 @@ async def propfind_home(request: Request, db: Session = Depends(get_db), _: AppP
     if depth != "0":
         for calendar in _calendars(db):
             _response(multistatus, _href(calendar), _calendar_props(db, calendar), requested or ALL_CALENDAR_PROPS)
+        from . import caldav_tasks  # noqa: PLC0415 (listy zadań korzystają z pomocników tego modułu)
+
+        caldav_tasks.home_entries(db, multistatus, requested)
     return _xml(multistatus)
 
 

@@ -2,7 +2,7 @@
 
 Revision ID: 0007
 Revises: 0006
-Create Date: 2026-10-12 15:23:32.391359
+Create Date: 2026-10-12 15:34:10.337946
 """
 
 from alembic import op
@@ -72,6 +72,18 @@ def upgrade() -> None:
     sa.Column('data', sa.JSON(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
+    op.create_table('task_tombstones',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('list_key', sa.String(length=20), nullable=False),
+    sa.Column('dav_name', sa.String(length=255), nullable=False),
+    sa.Column('token', sa.Integer(), nullable=False),
+    sa.Column('deleted_at', asystent.models.UTCDateTime(), nullable=False),
+    sa.PrimaryKeyConstraint('id')
+    )
+    with op.batch_alter_table('task_tombstones', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_task_tombstones_list_key'), ['list_key'], unique=False)
+        batch_op.create_index(batch_op.f('ix_task_tombstones_token'), ['token'], unique=False)
+
     op.create_table('habit_logs',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('habit_id', sa.Integer(), nullable=False),
@@ -301,6 +313,11 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_habit_logs_habit_id'))
 
     op.drop_table('habit_logs')
+    with op.batch_alter_table('task_tombstones', schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f('ix_task_tombstones_token'))
+        batch_op.drop_index(batch_op.f('ix_task_tombstones_list_key'))
+
+    op.drop_table('task_tombstones')
     op.drop_table('task_templates')
     op.drop_table('task_rules')
     op.drop_table('task_filters')

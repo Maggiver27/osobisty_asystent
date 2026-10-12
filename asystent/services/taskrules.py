@@ -117,9 +117,12 @@ def _apply(db: Session, rule: TaskRule, task: Task, group: Changes) -> None:
                 data["due"] = (today + timedelta(days=int(due))).isoformat()
             T.create_task(db, data, "automation", group=group)
     if values:
+        old_project = task.project_id
         clean = T.clean_task(db, values, task)
         group.update("task.task", task, clean)
-        task.changed_token = (task.changed_token or 0) + 1
+        token = T._bump(db, old_project, task.project_id)
+        T._touch(task, token)
+        T.record_move(db, task, old_project, token)
 
 
 def on_event(db: Session, trigger: str, task: Task) -> int:
