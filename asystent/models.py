@@ -362,3 +362,249 @@ class AppPassword(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     last_ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+# --- zadania i projekty (etap 4) -------------------------------------------------------------------------
+
+
+class TaskProject(Base):
+    """Obszar (Praca, Dom…), projekt albo lista (zakupy, pakowanie). Obszary i projekty mogą się zagnieżdżać."""
+
+    __tablename__ = "task_projects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("task_projects.id", ondelete="CASCADE"), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="project")  # area | project | list
+    name: Mapped[str] = mapped_column(String(120))
+    color: Mapped[str] = mapped_column(String(20), default="#38bdf8")
+    icon: Mapped[str] = mapped_column(String(30), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | done | archived
+    start_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    due_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    goal_id: Mapped[int | None] = mapped_column(ForeignKey("goals.id", ondelete="SET NULL"), nullable=True)
+    statuses: Mapped[list | None] = mapped_column(JSON, nullable=True)  # własne kolumny tablicy; None = domyślne
+    fields: Mapped[list] = mapped_column(JSON, default=list)  # pola własne [{id, name, type, options}]
+    wip: Mapped[dict] = mapped_column(JSON, default=dict)  # limity WIP na status
+    view: Mapped[str] = mapped_column(String(20), default="list")
+    private: Mapped[bool] = mapped_column(Boolean, default=False)
+    share_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)  # lista do wspólnej edycji
+    caldav: Mapped[bool] = mapped_column(Boolean, default=True)  # lista zadań w telefonie
+    sync_token: Mapped[int] = mapped_column(Integer, default=1)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class TaskSection(Base):
+    __tablename__ = "task_sections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("task_projects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Task(Base):
+    """Zadanie. Termin (due) to „kiedy planuję”, deadline to ostateczny termin, start_date „nie wcześniej niż”.
+
+    Daty są lokalne (strefa z ustawień), jak w Todoist: „2026-10-14” albo „2026-10-14T09:00:00”.
+    Zadanie cykliczne to jeden wiersz: po odhaczeniu termin przesuwa się na następne wystąpienie.
+    """
+
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    uid: Mapped[str] = mapped_column(String(255), unique=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("task_projects.id", ondelete="CASCADE"), nullable=True, index=True)
+    section_id: Mapped[int | None] = mapped_column(ForeignKey("task_sections.id", ondelete="SET NULL"), nullable=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(500))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    checklist: Mapped[list] = mapped_column(JSON, default=list)  # [{"text": "...", "done": false}]
+    labels: Mapped[list] = mapped_column(JSON, default=list)  # etykiety i konteksty („telefon”, „dom”)
+    priority: Mapped[int] = mapped_column(Integer, default=4)  # 1 = najwyższy
+    status: Mapped[str] = mapped_column(String(30), default="todo")  # todo | doing | waiting | blocked | someday | done | cancelled | własne
+    due: Mapped[str | None] = mapped_column(String(19), nullable=True, index=True)
+    deadline: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    start_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    estimate_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spent_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    energy: Mapped[str | None] = mapped_column(String(10), nullable=True)  # high | low
+    location: Mapped[str] = mapped_column(String(300), default="")
+    color: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    links: Mapped[list] = mapped_column(JSON, default=list)
+    urgent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = liczone z terminów
+    important: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = liczone z priorytetu
+    waiting_for: Mapped[str] = mapped_column(String(200), default="")
+    rrule: Mapped[str | None] = mapped_column(Text, nullable=True)
+    repeat_from: Mapped[str] = mapped_column(String(10), default="due")  # due | done (np. 3 dni po ukończeniu)
+    repeat_anchor: Mapped[str | None] = mapped_column(String(19), nullable=True)  # pierwszy termin serii
+    shift_rule: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    reminders: Mapped[list] = mapped_column(JSON, default=list)  # [{"minutes": 30}] albo [{"at": "2026-10-14T08:00:00"}]
+    custom: Mapped[dict] = mapped_column(JSON, default=dict)  # wartości pól własnych projektu
+    my_day: Mapped[str | None] = mapped_column(String(10), nullable=True)  # dzień, na który wybrano zadanie
+    top3: Mapped[str | None] = mapped_column(String(10), nullable=True)  # „3 najważniejsze” na ten dzień
+    milestone: Mapped[bool] = mapped_column(Boolean, default=False)
+    baseline_start: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    baseline_due: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    block_event_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"), nullable=True)
+    private: Mapped[bool] = mapped_column(Boolean, default=False)
+    dav_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    extra: Mapped[dict] = mapped_column(JSON, default=dict)  # nieznane pola VTODO z telefonu
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    changed_token: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+
+
+class TaskDependency(Base):
+    """task_id zależy od depends_on_id. Typy: FS (koniec→start), SS, FF; lag w dniach."""
+
+    __tablename__ = "task_dependencies"
+    __table_args__ = (UniqueConstraint("task_id", "depends_on_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    depends_on_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(2), default="FS")
+    lag_days: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TaskComment(Base):
+    __tablename__ = "task_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class TimeEntry(Base):
+    """Odcinek pracy nad zadaniem (timer, Pomodoro albo wpis ręczny). Trwający ma ended_at = NULL."""
+
+    __tablename__ = "task_time_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    minutes: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(10), default="timer")  # timer | pomodoro | manual
+
+
+class TaskCompletion(Base):
+    """Każde odhaczenie (także kolejne wystąpienia zadań cyklicznych): statystyki i passa."""
+
+    __tablename__ = "task_completions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(500))
+    due: Mapped[str | None] = mapped_column(String(19), nullable=True)
+    estimate_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spent_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    completed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+
+
+class TaskFilter(Base):
+    """Zapisany filtr jako widok, np. „@telefon & p1”."""
+
+    __tablename__ = "task_filters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    query: Mapped[str] = mapped_column(Text)
+    view: Mapped[str] = mapped_column(String(20), default="list")
+    group_by: Mapped[str] = mapped_column(String(20), default="")
+    sort_by: Mapped[str] = mapped_column(String(20), default="")
+    color: Mapped[str] = mapped_column(String(20), default="#a78bfa")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TaskTemplate(Base):
+    """Szablon zadania albo całego projektu; terminy jako przesunięcia od dnia startu."""
+
+    __tablename__ = "task_templates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(10), default="task")  # task | project
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class TaskRule(Base):
+    """Automatyzacja „jeśli… to…” na zadaniach."""
+
+    __tablename__ = "task_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    trigger: Mapped[str] = mapped_column(String(20))  # created | completed | daily
+    query: Mapped[str] = mapped_column(Text, default="")
+    actions: Mapped[list] = mapped_column(JSON, default=list)
+    last_run: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    runs: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Goal(Base):
+    """Cel (np. kwartalny) z kluczowymi rezultatami i powiązanymi projektami."""
+
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    period: Mapped[str] = mapped_column(String(20), default="")  # np. 2026-Q4, 2026
+    description: Mapped[str] = mapped_column(Text, default="")
+    key_results: Mapped[list] = mapped_column(JSON, default=list)  # [{"name", "target", "current", "unit"}]
+    color: Mapped[str] = mapped_column(String(20), default="#f59e0b")
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | done | dropped
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class Habit(Base):
+    """Nawyk, np. „siłownia 3× w tygodniu, 90 min, w dni wolne”."""
+
+    __tablename__ = "habits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    icon: Mapped[str] = mapped_column(String(30), default="")
+    color: Mapped[str] = mapped_column(String(20), default="#22c55e")
+    period: Mapped[str] = mapped_column(String(10), default="week")  # day | week | month
+    target: Mapped[int] = mapped_column(Integer, default=1)  # ile razy w okresie
+    minutes: Mapped[int] = mapped_column(Integer, default=0)  # długość (dla planera)
+    when: Mapped[str] = mapped_column(String(20), default="any")  # any | off_days | before_day_shift
+    preferred_time: Mapped[str] = mapped_column(String(5), default="")  # np. 18:00
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class HabitLog(Base):
+    __tablename__ = "habit_logs"
+    __table_args__ = (UniqueConstraint("habit_id", "day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    habit_id: Mapped[int] = mapped_column(ForeignKey("habits.id", ondelete="CASCADE"), index=True)
+    day: Mapped[str] = mapped_column(String(10))
+    count: Mapped[int] = mapped_column(Integer, default=1)
+    note: Mapped[str] = mapped_column(String(300), default="")
+
+
+class ProjectNote(Base):
+    """Ryzyko albo decyzja w projekcie."""
+
+    __tablename__ = "project_notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("task_projects.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="risk")  # risk | decision
+    title: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open | closed
+    level: Mapped[str] = mapped_column(String(10), default="")  # ryzyko: low | medium | high
+    day: Mapped[str] = mapped_column(String(10), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

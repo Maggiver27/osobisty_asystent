@@ -8,7 +8,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 
-from . import agenda, backups, events, settings
+from . import agenda, backups, events, settings, taskrules, tasks
 
 log = logging.getLogger(__name__)
 
@@ -53,8 +53,14 @@ def _auto_backup(config, database, status: JobsStatus) -> None:
 def _purge_trash(database) -> None:
     with database.session() as db:
         removed = events.purge(db)
+        removed_tasks = tasks.purge(db)
+        applied = taskrules.run_daily(db)
     if removed:
         log.info("Kosz kalendarza: trwale usunięto %d wydarzeń starszych niż 30 dni", removed)
+    if removed_tasks:
+        log.info("Kosz zadań: trwale usunięto %d pozycji starszych niż 30 dni", removed_tasks)
+    if applied:
+        log.info("Automatyzacje zadań: zmieniono %d zadań", applied)
 
 
 def _refresh_subscriptions(database) -> None:

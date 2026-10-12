@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from shift_planner import Kind
 from shift_planner.rotation import localize
 
-from ..models import DayNote, ScheduledNotification, utcnow
+from ..models import DayNote, ScheduledNotification, Task, utcnow
 from . import events, settings, shifts
 
 log = logging.getLogger(__name__)
@@ -52,6 +52,8 @@ TEXTS = {
         "test_body": "Powiadomienia działają.",
         "event": "{lead}: {summary}",
         "event_all_day": "{lead}: {summary} (cały dzień)",
+        "task": "{lead}: {title}",
+        "task_now": "Zadanie: {title}",
     },
     "en": {
         "alarm": "{lead}: {name} {hours}",
@@ -68,6 +70,8 @@ TEXTS = {
         "test_body": "Notifications work.",
         "event": "{lead}: {summary}",
         "event_all_day": "{lead}: {summary} (all day)",
+        "task": "{lead}: {title}",
+        "task_now": "Task: {title}",
     },
 }
 
@@ -87,6 +91,10 @@ class NotifyConfig:
     tomorrow_off_days: bool
     note_reminders: bool
     event_reminders: bool
+    task_reminders: bool
+    task_default_time: time
+    quiet_on_shift: bool
+    sleep_after_night: str
     timezone: str
     language: str
 
@@ -98,6 +106,7 @@ class NotifyConfig:
     def load(cls, db: Session) -> NotifyConfig:
         get = lambda key: settings.get(db, key)  # noqa: E731
         hour, minute = (int(x) for x in str(get("notify.tomorrow_time")).split(":"))
+        task_hour, task_minute = (int(x) for x in str(get("tasks.default_time")).split(":"))
         return cls(
             server=str(get("notify.ntfy_server")),
             topic=str(get("notify.ntfy_topic")),
@@ -108,6 +117,10 @@ class NotifyConfig:
             tomorrow_off_days=bool(get("notify.tomorrow_off_days")),
             note_reminders=bool(get("notify.note_reminders")),
             event_reminders=bool(get("notify.event_reminders")),
+            task_reminders=bool(get("notify.task_reminders")),
+            task_default_time=time(task_hour, task_minute),
+            quiet_on_shift=bool(get("tasks.quiet_on_shift")),
+            sleep_after_night=str(get("calendar.sleep_after_night")),
             timezone=str(get("location.timezone")),
             language=str(get("ui.language")),
         )
@@ -160,6 +173,7 @@ def plan(db: Session, cfg: NotifyConfig, holidays, now: datetime) -> list[Planne
 
     by_day: dict[date, list[str]] = {}
     working_days: set[date] = set()
+    quiet: list[tuple[datetime, datetime]] = []  # zmiany w pracy i sen po nocce: przypomnienia zadań czekają
     for calendar in mine:
         zone = ZoneInfo(calendar.timezone)
         loaded, items = shifts.instances(db, calendar, first, last)
@@ -170,6 +184,15 @@ def plan(db: Session, cfg: NotifyConfig, holidays, now: datetime) -> list[Planne
             by_day.setdefault(item.day, []).append(label)
             if item.shift.is_work or item.kind is Kind.ON_CALL:
                 working_days.add(item.day)
+            if item.start and item.end and item.kind in TIMED_WORK:
+                quiet.append((item.start, item.end))
+                if item.end.astimezone(zone).date() > item.start.astimezone(zone).date() and "-" in cfg.sleep_after_night:
+                    first_h, last_h = cfg.sleep_after_night.split("-")
+                    wake_day = item.end.astimezone(zone).date()
+                    sleep_from = localize(wake_day, time(*(int(x) for x in first_h.split(":"))), zone)
+                    sleep_to = localize(wake_day, time(*(int(x) for x in last_h.split(":"))), zone)
+                    if sleep_to > sleep_from:
+                        quiet.append((max(sleep_from, item.end), sleep_to))
             row = loaded.types.get(item.shift.code)
             if not cfg.shift_alarms or not item.start or item.kind not in TIMED_WORK or row is None or row.alarm_minutes is None:
                 continue
@@ -245,6 +268,9 @@ def plan(db: Session, cfg: NotifyConfig, holidays, now: datetime) -> list[Planne
                     )
                 )
 
+    if cfg.task_reminders:
+        result.extend(_task_reminders(db, cfg, t, now, horizon, home, quiet))
+
     if cfg.note_reminders:
         notes = db.scalars(select(DayNote).where(DayNote.day >= first, DayNote.day <= last, DayNote.reminder_time.is_not(None)))
         for note in notes:
@@ -264,6 +290,52 @@ def plan(db: Session, cfg: NotifyConfig, holidays, now: datetime) -> list[Planne
                     )
                 )
     return result
+
+
+def _task_reminders(db: Session, cfg: NotifyConfig, t: dict, now: datetime, horizon: datetime, home: ZoneInfo, quiet: list) -> list[Planned]:
+    """Przypomnienia z zadań: X minut przed terminem albo o wskazanej godzinie; w czasie zmiany i snu po nocce
+    czekają do jej końca (gdy ta cisza jest włączona)."""
+    out: list[Planned] = []
+    rows = db.scalars(select(Task).where(Task.deleted_at.is_(None), Task.completed_at.is_(None)))
+    for task in rows:
+        if not task.reminders:
+            continue
+        if task.due:
+            due_local = datetime.fromisoformat(task.due) if len(task.due) > 10 else datetime.combine(date.fromisoformat(task.due), cfg.task_default_time)
+            due = localize(due_local.date(), due_local.time(), home)
+        else:
+            due = None
+        for index, reminder in enumerate(task.reminders):
+            if "at" in reminder:
+                at = datetime.fromisoformat(reminder["at"])
+                fire = localize(at.date(), at.time(), home)
+                lead = None
+            elif due is not None:
+                fire = due - timedelta(minutes=int(reminder["minutes"]))
+                lead = int(reminder["minutes"])
+            else:
+                continue
+            if cfg.quiet_on_shift:
+                for start, end in sorted(quiet):
+                    if start <= fire < end:
+                        fire = end
+            if fire <= now or fire > horizon:
+                continue
+            title = t["task"].format(lead=_lead(lead, t), title=task.title) if lead else t["task_now"].format(title=task.title)
+            body = " · ".join(x for x in ((due.astimezone(home).strftime("%d.%m %H:%M") if task.due and len(task.due) > 10 else task.due), task.location, ", ".join(task.labels)) if x)
+            out.append(
+                Planned(
+                    key=f"task:{task.id}:{task.due}:{index}:{reminder.get('minutes', reminder.get('at'))}",
+                    kind="task",
+                    fire_at=fire,
+                    deadline=max(due or fire, fire) + timedelta(hours=1),
+                    title=title[:190],
+                    body=body[:3000],
+                    tags=("white_check_mark",),
+                    priority=4 if task.priority <= 2 else 3,
+                )
+            )
+    return out
 
 
 class Notifier:

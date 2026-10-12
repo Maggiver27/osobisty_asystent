@@ -177,6 +177,17 @@ DEFINITIONS: dict[str, SettingDef] = {
     "calendar.holidays": SettingDef(["england-and-wales"], _regions),
     "calendar.week_numbers": SettingDef(False, _flag),
     "calendar.days_count": SettingDef(3, _integer(2, 14)),  # widok „N dni”
+    "notify.task_reminders": SettingDef(True, _flag),
+    "tasks.default_time": SettingDef("09:00", _clock),  # godzina przypomnień dla zadań z samą datą
+    "tasks.quiet_on_shift": SettingDef(True, _flag),  # przypomnienia zadań czekają do końca zmiany i snu po nocce
+    "tasks.default_view": SettingDef("today", _choice("today", "upcoming", "inbox", "my_day", "next")),
+    "planner.day_start": SettingDef("08:00", _clock),
+    "planner.day_end": SettingDef("22:00", _clock),
+    "planner.max_minutes_workday": SettingDef(60, _integer(0, 720)),  # ile pracy własnej w dzień ze zmianą
+    "planner.max_minutes_offday": SettingDef(360, _integer(0, 960)),  # w dzień wolny
+    "planner.commute_minutes": SettingDef(0, _integer(0, 240)),  # dojazd przed i po zmianie
+    "planner.min_block": SettingDef(30, _integer(5, 240)),
+    "planner.focus": SettingDef("morning", _choice("morning", "afternoon", "evening", "any")),
     "backup.keep": SettingDef(14, _integer(1, 365)),
     "backup.copy_to": SettingDef("", _folder),
 }

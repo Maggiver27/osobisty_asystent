@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from . import __version__
-from .api import auth_routes, caldav, calendar_routes, notify_routes, settings_routes, shift_routes, system_routes
+from .api import auth_routes, caldav, calendar_routes, notify_routes, settings_routes, shift_routes, system_routes, task_routes
 from .config import Config
 from .db import Database
 from .services import jobs as background
@@ -21,7 +21,7 @@ from .services.notify import Notifier
 from .services.weather import WeatherService
 
 # Zmiany w tych miejscach mogą zmienić zaplanowane powiadomienia.
-_AFFECTS_NOTIFICATIONS = ("/api/shifts", "/api/settings", "/api/calendar", "/dav/")
+_AFFECTS_NOTIFICATIONS = ("/api/shifts", "/api/settings", "/api/calendar", "/api/tasks", "/dav/")
 
 
 def create_app(
@@ -68,6 +68,7 @@ def create_app(
     app.include_router(notify_routes.router)
     app.include_router(calendar_routes.router)
     app.include_router(calendar_routes.public)
+    app.include_router(task_routes.router)
     app.include_router(caldav.manage)
     app.include_router(caldav.router)
     _mount_frontend(app, config.frontend_dist)
