@@ -9,6 +9,26 @@ export type Settings = {
   "location.timezone": string;
   "ai.mode": "local" | "hybrid" | "cloud";
   "dashboard.cards": { id: CardId; visible: boolean }[];
+  "notify.ntfy_server": string;
+  "notify.ntfy_topic": string;
+  "notify.ntfy_token": string;
+  "notify.shift_alarms": boolean;
+  "notify.tomorrow": boolean;
+  "notify.tomorrow_time": string;
+  "notify.tomorrow_off_days": boolean;
+  "notify.note_reminders": boolean;
+};
+
+export type NotifyItem = { key: string; kind: string; fire_at: string; title: string; body: string; status: string; error: string | null };
+export type NotifyStatus = {
+  enabled: boolean;
+  server: string;
+  topic: string;
+  subscribe_url: string | null;
+  last_sync: string | null;
+  last_error: string | null;
+  upcoming: NotifyItem[];
+  recent: NotifyItem[];
 };
 
 export type CardId =

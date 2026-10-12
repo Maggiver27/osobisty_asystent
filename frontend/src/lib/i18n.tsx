@@ -1,8 +1,10 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 import type { Lang } from "./format";
+import { shiftsEn, shiftsPl } from "./i18n-shifts";
 
 const pl = {
+  ...shiftsPl,
   "brand.subtitle": "Osobisty system AI",
   "hero.title": "Osobisty asystent",
   "hero.subtitle": "Planowanie, komunikacja i zobowiązania",
@@ -82,8 +84,6 @@ const pl = {
   "planning.soon": "Planer działa od etapu 4: na razie to przykład.",
   "activity.title": "Aktywność asystenta",
   "activity.review": "Przejrzyj",
-  "shifts.title": "Grafik, 14 dni",
-  "shifts.soon": "Grafik pojawi się tu w etapie 1: wpiszesz swój wzorzec (np. 4 na 4) i zobaczysz kolejne zmiany.",
   "common.viewAll": "Wszystkie",
   "common.add": "Dodaj",
   "common.today": "Dziś",
@@ -155,6 +155,7 @@ const pl = {
 type Key = keyof typeof pl;
 
 const en: Record<Key, string> = {
+  ...shiftsEn,
   "brand.subtitle": "Personal AI system",
   "hero.title": "Personal assistant",
   "hero.subtitle": "Executive planning, communication, and commitments",
@@ -234,8 +235,6 @@ const en: Record<Key, string> = {
   "planning.soon": "The planner arrives in stage 4: this is a sample.",
   "activity.title": "Assistant activity",
   "activity.review": "Review",
-  "shifts.title": "Shifts, 14 days",
-  "shifts.soon": "Your rota appears here in stage 1: enter your pattern (e.g. 4 on 4 off) and see upcoming shifts.",
   "common.viewAll": "View all",
   "common.add": "Add",
   "common.today": "Today",

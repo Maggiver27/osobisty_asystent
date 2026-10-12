@@ -14,6 +14,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePage } from "./pages/ModulePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { ShiftsPage } from "./pages/shifts/ShiftsPage";
 
 function preferredLang() {
   return navigator.language?.toLowerCase().startsWith("pl") ? "pl" : "en";
@@ -73,7 +74,7 @@ function AuthenticatedApp() {
               <Routes>
                 <Route index element={<DashboardPage settings={s} />} />
                 <Route path="ustawienia" element={<SettingsPage settings={s} onLogout={logout} />} />
-                <Route path="grafik" element={<ModulePage title="nav.shifts" stage="etap 1" description="Grafik zmian: wzorce (4 na 4 i inne), zamiany, urlopy, nadgodziny, wypłata, alarmy i eksport do kalendarza." />} />
+                <Route path="grafik" element={<ShiftsPage tz={s["location.timezone"]} />} />
                 <Route path="kalendarz" element={<ModulePage title="nav.calendar" stage="etap 2" description="Własny kalendarz: wszystkie widoki, cykliczność, przypomnienia, kalendarz w telefonie (CalDAV), potem Google i Outlook." />} />
                 <Route path="zadania" element={<ModulePage title="nav.tasks" stage="etap 4" description="Zadania i projekty: widoki, Gantt, automatyzacje, zadania w telefonie, import z Todoist." />} />
                 <Route path="poczta" element={<ModulePage title="nav.mail" stage="etap 6" description="Jedna skrzynka dla Gmail, Outlook i innych kont; klasyfikacja, szkice i wysyłka po zatwierdzeniu." />} />

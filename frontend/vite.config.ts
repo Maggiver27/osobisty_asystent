@@ -30,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/ics\//],
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         runtimeCaching: [
           {
@@ -43,7 +43,7 @@ export default defineConfig({
       },
     }),
   ],
-  server: { proxy: { "/api": backend } },
+  server: { proxy: { "/api": backend, "/ics": backend } },
   test: {
     environment: "jsdom",
     globals: true,

@@ -1,51 +1,13 @@
 import { ArrowDown, ArrowUp, Eye, EyeOff, Undo2 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
+import { Choice, Field, Group, Section } from "../components/Form";
 import { api, ApiError } from "../lib/api";
 import { formatShortDate, formatTime } from "../lib/format";
 import { useLang, useT, type TranslationKey } from "../lib/i18n";
 import { useHealth, useSessions, useSettingsHistory, useUndoSetting, useUpdateSettings } from "../lib/queries";
 import type { Settings } from "../lib/types";
-
-function Section({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
-  return (
-    <section className="glass p-5">
-      <h2 className="card-title mb-1">{title}</h2>
-      {note && <p className="mb-3 text-[12.5px] text-text-dim">{note}</p>}
-      <div className="mt-3 space-y-3">{children}</div>
-    </section>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-[12.5px] text-text-dim">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="space-y-1.5">
-      <span className="block text-[12.5px] text-text-dim">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function Choice<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {options.map((o) => (
-        <button key={o.id} type="button" onClick={() => onChange(o.id)} className={`tab border border-line ${value === o.id ? "tab-active" : ""}`}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+import { NotificationsSection } from "./NotificationsSection";
 
 export function SettingsPage({ settings, onLogout }: { settings: Settings; onLogout: () => void }) {
   const t = useT();
@@ -145,6 +107,8 @@ export function SettingsPage({ settings, onLogout }: { settings: Settings; onLog
             onChange={(v) => setNow("ai.mode", v)}
           />
         </Section>
+
+        <NotificationsSection settings={settings} tz={tz} />
 
         <Section title={t("settings.dashboard")} note={t("settings.dashboard.note")}>
           <ul className="space-y-1.5">

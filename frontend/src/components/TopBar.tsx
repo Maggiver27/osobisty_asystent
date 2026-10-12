@@ -4,6 +4,7 @@ import { useWeather } from "../lib/queries";
 import { useNow } from "../lib/useNow";
 import { weatherIcon, weatherLabel } from "../lib/weather";
 import { Logo } from "./Logo";
+import { ShiftChip } from "./ShiftChip";
 import { StatusPills } from "./StatusPills";
 
 export function TopBar({ tz }: { tz: string }) {
@@ -36,7 +37,8 @@ export function TopBar({ tz }: { tz: string }) {
           <span className="text-[12.5px] text-text-mute">{t("weather.unavailable")}</span>
         )}
       </div>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-3">
+        <ShiftChip tz={tz} now={now} />
         <StatusPills />
       </div>
     </header>
