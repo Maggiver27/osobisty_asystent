@@ -361,6 +361,12 @@ def clean_task(db: Session, data: dict, base: Task | None = None) -> dict:
     rrule = (merged.get("rrule") or "").strip() or None
     if rrule and out["shift_rule"]:
         raise TaskError("powtarzanie: albo reguła, albo wg grafiku")
+    if out["shift_rule"] and not data.get("due") and (base is None or base.shift_rule != out["shift_rule"]):
+        # pierwszy termin cyklu wg grafiku to najbliższy pasujący dzień (np. wolny), a nie po prostu dziś
+        today = local_now(db).date()
+        first = first_shift_day(db, out["shift_rule"], today)
+        clock = out["due"][10:] if out["due"] else ""
+        out["due"] = (first or today).isoformat() + clock
     if (rrule or out["shift_rule"]) and not out["due"]:
         out["due"] = local_now(db).date().isoformat()  # seria potrzebuje pierwszego terminu
     if rrule:
@@ -796,6 +802,17 @@ def shift_days(db: Session, calendar_id: int, first: date, last: date) -> dict[d
     from .events import _ShiftDays  # noqa: PLC0415
 
     return _ShiftDays(db).get(calendar_id, first, last)
+
+
+def first_shift_day(db: Session, rule: dict, start: date, days: int = 400) -> date | None:
+    """Najbliższy dzień od `start` (włącznie) pasujący do reguły wg grafiku."""
+    found = shift_days(db, rule["calendar_id"], start - timedelta(days=1), start + timedelta(days=days))
+    day = start
+    while day <= start + timedelta(days=days):
+        if _shift_match(rule, day, found):
+            return day
+        day += timedelta(days=1)
+    return None
 
 
 def next_due(db: Session, task: Task, done_day: date, today: date) -> str | None:

@@ -83,7 +83,8 @@ export type ViewData = {
 
 export type Attendee = { name: string; email: string; status: string; optional: boolean; organizer: boolean };
 
-export type ShiftRule = { calendar_id: number; on: "off" | "codes" | "after"; codes: string[]; until: string | null };
+// „before” i „first” są tylko dla zadań (dzień przed blokiem zmian, pierwszy dzień bloku).
+export type ShiftRule = { calendar_id: number; on: "off" | "codes" | "after" | "before" | "first"; codes: string[]; until?: string | null };
 
 export type EventInput = {
   calendar_id: number;

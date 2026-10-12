@@ -26,6 +26,17 @@ export type Settings = {
   "calendar.holidays": ("england-and-wales" | "poland")[];
   "calendar.week_numbers": boolean;
   "calendar.days_count": number;
+  "notify.task_reminders": boolean;
+  "tasks.default_time": string;
+  "tasks.quiet_on_shift": boolean;
+  "tasks.default_view": "today" | "upcoming" | "inbox" | "my_day" | "next";
+  "planner.day_start": string;
+  "planner.day_end": string;
+  "planner.max_minutes_workday": number;
+  "planner.max_minutes_offday": number;
+  "planner.commute_minutes": number;
+  "planner.min_block": number;
+  "planner.focus": "morning" | "afternoon" | "evening" | "any";
   "backup.keep": number;
   "backup.copy_to": string;
 };

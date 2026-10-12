@@ -3,10 +3,12 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { Lang } from "./format";
 import { calendarEn, calendarPl } from "./i18n-calendar";
 import { shiftsEn, shiftsPl } from "./i18n-shifts";
+import { tasksEn, tasksPl } from "./i18n-tasks";
 
 const pl = {
   ...shiftsPl,
   ...calendarPl,
+  ...tasksPl,
   "brand.subtitle": "Osobisty system AI",
   "hero.title": "Osobisty asystent",
   "hero.subtitle": "Planowanie, komunikacja i zobowiązania",
@@ -166,6 +168,7 @@ type Key = keyof typeof pl;
 const en: Record<Key, string> = {
   ...shiftsEn,
   ...calendarEn,
+  ...tasksEn,
   "brand.subtitle": "Personal AI system",
   "hero.title": "Personal assistant",
   "hero.subtitle": "Executive planning, communication, and commitments",

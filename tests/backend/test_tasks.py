@@ -117,7 +117,10 @@ def test_repeat_after_completion_and_by_rota(logged_in, frozen):
     assert logged_in.post(f"/api/tasks/{gym['id']}/complete").json()["next_due"] == "2026-10-18T10:00:00"
     nap = logged_in.post("/api/tasks/quick", json={"text": "po nockach drzemka i zakupy", "create": True}).json()["created"]
     assert nap["shift_rule"]["on"] == "after" and nap["shift_rule"]["codes"] == ["N"]
-    assert logged_in.post(f"/api/tasks/{nap['id']}/complete").json()["next_due"] == "2026-10-18"
+    assert nap["due"] == "2026-10-18"  # pierwszy dzień po nockach, nie „dziś”
+    assert logged_in.post(f"/api/tasks/{nap['id']}/complete").json()["next_due"] == "2026-10-26"
+    off = logged_in.post("/api/tasks/quick", json={"text": "w każdy wolny dzień 10:00 siłownia", "create": True}).json()["created"]
+    assert off["due"] == "2026-10-18T10:00:00"
     bad = logged_in.post("/api/tasks", json={"title": "x", "shift_rule": {"calendar_id": 999, "on": "off"}})
     assert bad.status_code == 422
 

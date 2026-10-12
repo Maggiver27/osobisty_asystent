@@ -149,8 +149,10 @@ def parse(db: Session, text: str, now: datetime) -> dict:
     if parsed.rrule and "rrule" not in data and "shift_rule" not in data:
         data["rrule"] = parsed.rrule
     day = parsed.day
-    if day is None and (data.get("rrule") or data.get("shift_rule")):
-        day = now.date()
+    if day is None and data.get("shift_rule"):
+        day = T.first_shift_day(db, data["shift_rule"], now.date())  # np. najbliższy wolny dzień
+    if day is None and data.get("rrule"):
+        day = now.date()  # (cykl wg grafiku dostaje pierwszy pasujący dzień przy zapisie)
     if day is None and parsed.start is not None:
         day = now.date() if parsed.start > now.time() else now.date() + timedelta(days=1)
     if day is not None:

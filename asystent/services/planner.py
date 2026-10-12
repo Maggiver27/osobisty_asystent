@@ -21,6 +21,7 @@ from .recurrence import aware
 
 WORK = {"work", "on_call", "training"}
 DEFAULT_ESTIMATE = 30
+PERIOD_TEXT = {"day": "dziennie", "week": "w tygodniu", "month": "w miesiącu"}
 MAX_DAYS = 31
 
 
@@ -317,7 +318,7 @@ def plan(db: Session, first: date | None = None, days: int = 7, task_ids: list[i
                     block = block or take(day, habit.minutes, None)
                     if block is not None:
                         proposals.append(
-                            {"kind": "habit", "habit_id": habit.id, "title": habit.name, "start": block.start.isoformat(), "end": block.end.isoformat(), "minutes": block.minutes, "reason": f"nawyk {habit.target}× / {habit.period}, {'dzień wolny' if not info[day].working else 'dzień ze zmianą'}"}
+                            {"kind": "habit", "habit_id": habit.id, "title": habit.name, "start": block.start.isoformat(), "end": block.end.isoformat(), "minutes": block.minutes, "reason": f"nawyk {habit.target}× {PERIOD_TEXT[habit.period]}, {'dzień wolny' if not info[day].working else 'dzień ze zmianą'}"}
                         )
                         missing -= 1
                 day += timedelta(days=1)

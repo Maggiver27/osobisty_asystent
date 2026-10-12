@@ -4,6 +4,7 @@ import { ActivityCard } from "../cards/ActivityCard";
 import { AgendaCard } from "../cards/AgendaCard";
 import { BriefingCard } from "../cards/BriefingCard";
 import { CommitmentsCard } from "../cards/CommitmentsCard";
+import { MyTasksCard, PlannerCard } from "../cards/MyTasksCard";
 import { InboxCard } from "../cards/InboxCard";
 import { NextMeetingCard } from "../cards/NextMeetingCard";
 import { ShiftsCard } from "../cards/ShiftsCard";
@@ -16,6 +17,7 @@ import { ShiftStatus } from "../components/ShiftChip";
 import { addDays } from "../lib/days";
 import { dayKey } from "../lib/format";
 import { useCountdowns, useView } from "../lib/calendar";
+import { useTaskOverview } from "../lib/tasks";
 import { useCalendars, useSchedule } from "../lib/shifts";
 import type { AgendaItem, CardId, Dashboard, Settings } from "../lib/types";
 import { useNow } from "../lib/useNow";
@@ -66,6 +68,9 @@ export function DashboardPage({ settings }: { settings: Settings }) {
   const tz = settings["location.timezone"];
   const shiftsToday = useTodayShifts(now, tz);
   const calendarToday = useTodayEvents(now, tz);
+  const taskOverview = useTaskOverview().data;
+  // Pulpit przechodzi na prawdziwe zadania, gdy masz już jakieś zadanie albo projekt (wcześniej: przykład z mockupu).
+  const hasTasks = Boolean(taskOverview && (taskOverview.projects.length > 0 || Object.values(taskOverview.counts).some((n) => n > 0)));
 
   if (dashboard.isPending) return <Loading />;
   if (dashboard.isError) return <ErrorBox onRetry={() => dashboard.refetch()} />;
@@ -90,11 +95,11 @@ export function DashboardPage({ settings }: { settings: Settings }) {
       // Prawdziwe wydarzenia i zmiany; przykładowe pozycje tylko, dopóki nie masz nic swojego.
       <AgendaCard items={(calendarToday.length || shiftsToday.length ? [...shiftsToday, ...calendarToday] : d.agenda).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))} now={now} tz={tz} />
     ),
-    tasks: (d) => <TasksCard tasks={d.tasks} now={now} tz={tz} />,
+    tasks: (d) => (hasTasks && taskOverview ? <MyTasksCard today={taskOverview.today} /> : <TasksCard tasks={d.tasks} now={now} tz={tz} />),
     inbox: (d) => <InboxCard inbox={d.inbox} now={now} tz={tz} />,
     next_meeting: (d) => <NextMeetingCard meeting={d.next_meeting} now={now} tz={tz} />,
     commitments: (d) => <CommitmentsCard data={d.commitments} now={now} tz={tz} />,
-    smart_planning: (d) => <SmartPlanningCard data={d.smart_planning} tz={tz} />,
+    smart_planning: (d) => (hasTasks ? <PlannerCard tz={tz} /> : <SmartPlanningCard data={d.smart_planning} tz={tz} />),
     shifts: () => <ShiftsCard now={now} tz={tz} />,
     activity: (d) => <ActivityCard items={d.activity} now={now} tz={tz} />,
   };

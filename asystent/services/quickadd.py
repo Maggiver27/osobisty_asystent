@@ -68,7 +68,8 @@ def _cut(text: str, pattern: str, handler, flags=re.IGNORECASE) -> str:
         return text
     if handler(match) is False:
         return text
-    return (text[: match.start()] + " " + text[match.end() :]).strip()
+    # spacje z obu stron zostają: wzorce kończą się na (?=\s), więc słowo na końcu też musi być „przed spacją”
+    return " " + (text[: match.start()] + " " + text[match.end() :]).strip() + " "
 
 
 def _hour(h: str, m: str | None, ampm: str | None) -> time | None:

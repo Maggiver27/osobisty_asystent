@@ -55,7 +55,9 @@ export function buildRepeat(r: Repeat, start: Day, allDay: boolean): { rrule: st
   return { rrule: parts.join(";"), shift_rule: null };
 }
 
-export function RecurrenceEditor({ value, onChange, start }: { value: Repeat; onChange: (r: Repeat) => void; start: Day }) {
+type ShiftOn = ShiftRule["on"];
+
+export function RecurrenceEditor({ value, onChange, start, shiftOptions = ["off", "codes", "after"] }: { value: Repeat; onChange: (r: Repeat) => void; start: Day; shiftOptions?: ShiftOn[] }) {
   const t = useT();
   const lang = useLang();
   const shiftCalendars = useShiftCalendars().data ?? [];
@@ -133,10 +135,12 @@ export function RecurrenceEditor({ value, onChange, start }: { value: Repeat; on
               </select>
             </Field>
             <Field label={t("cal.repeat.shiftWhen")}>
-              <select className="input" value={value.shift.on} onChange={(e) => set({ shift: { ...value.shift!, on: e.target.value as ShiftRule["on"] } })}>
-                <option value="off">{t("cal.repeat.shift.off")}</option>
-                <option value="codes">{t("cal.repeat.shift.codes")}</option>
-                <option value="after">{t("cal.repeat.shift.after")}</option>
+              <select className="input" value={value.shift.on} onChange={(e) => set({ shift: { ...value.shift!, on: e.target.value as ShiftOn } })}>
+                {shiftOptions.map((on) => (
+                  <option key={on} value={on}>
+                    {t(`cal.repeat.shift.${on}` as TranslationKey)}
+                  </option>
+                ))}
               </select>
             </Field>
           </div>
