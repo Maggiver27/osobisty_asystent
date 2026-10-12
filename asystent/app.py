@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from . import __version__
-from .api import auth_routes, caldav, caldav_tasks, calendar_routes, notify_routes, settings_routes, shift_routes, system_routes, task_routes
+from .api import auth_routes, caldav, caldav_tasks, calendar_routes, notify_routes, planning_routes, settings_routes, shift_routes, system_routes, task_routes
 from .config import Config
 from .db import Database
 from .services import jobs as background
@@ -21,7 +21,7 @@ from .services.notify import Notifier
 from .services.weather import WeatherService
 
 # Zmiany w tych miejscach mogą zmienić zaplanowane powiadomienia.
-_AFFECTS_NOTIFICATIONS = ("/api/shifts", "/api/settings", "/api/calendar", "/api/tasks", "/dav/")
+_AFFECTS_NOTIFICATIONS = ("/api/shifts", "/api/settings", "/api/calendar", "/api/tasks", "/api/planner", "/dav/")
 
 
 def create_app(
@@ -68,6 +68,8 @@ def create_app(
     app.include_router(notify_routes.router)
     app.include_router(calendar_routes.router)
     app.include_router(calendar_routes.public)
+    app.include_router(planning_routes.router)  # przed task_routes: /api/tasks/goals to nie numer zadania
+    app.include_router(planning_routes.plan_router)
     app.include_router(task_routes.router)
     app.include_router(caldav.manage)
     app.include_router(caldav_tasks.router)  # przed caldav.router: /dav/calendars/zadania-… to nie numer kalendarza
