@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -203,6 +204,61 @@ def events_csv(db: Session, start: datetime, end: datetime, calendar_ids: list[i
             _cell(event.url),
         ])
     return "\ufeff" + buffer.getvalue()
+
+
+MEETING_LINK = re.compile(r"https?://[^\s<>\"']*(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com)[^\s<>\"']*", re.IGNORECASE)
+PLATFORMS = {"meet.google.com": "meet", "zoom.us": "zoom", "teams.microsoft.com": "teams", "teams.live.com": "teams"}
+AGENDA_LINE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+(.+?)(?:\s*[(\[]?\s*(\d{1,3})\s*min\s*[)\]]?)?\s*$", re.IGNORECASE)
+
+
+def _meeting_link(event: Event) -> tuple[str, str]:
+    """Link do wideorozmowy z pola URL, miejsca, opisu albo linków wydarzenia → (adres, platforma)."""
+    for text in (event.url, event.location, event.description, *[link.get("url", "") for link in event.links or []]):
+        found = MEETING_LINK.search(text or "")
+        if found:
+            host = found.group(1).lower()
+            return found.group(0).rstrip(".,;)"), PLATFORMS.get(host, "")
+    return "", ""
+
+
+def _agenda_points(description: str) -> tuple[list[dict], str]:
+    """Punkty agendy z opisu („- Postępy (15 min)”, „1. Plan”) i reszta opisu."""
+    points, rest = [], []
+    for line in (description or "").splitlines():
+        match = AGENDA_LINE.match(line)
+        if match:
+            points.append({"title": match.group(1).strip(), "minutes": int(match.group(2)) if match.group(2) else None})
+        elif line.strip():
+            rest.append(line.strip())
+    return points[:20], " ".join(rest)[:500]
+
+
+def next_meeting(db: Session, now: datetime | None = None, days: int = 7) -> dict | None:
+    """Najbliższe (albo trwające) spotkanie: wydarzenie z uczestnikami albo linkiem Meet / Zoom / Teams."""
+    now = now or utcnow()
+    for occ in events.occurrences(db, now - timedelta(hours=12), now + timedelta(days=days)):
+        event = occ.event
+        if event.all_day or event.status == "cancelled" or occ.end <= now:
+            continue
+        url, platform = _meeting_link(event)
+        people = [a.get("name") or a.get("email") or "" for a in event.attendees or [] if not a.get("organizer")]
+        if not url and not people:
+            continue
+        points, description = _agenda_points(event.description)
+        return {
+            "id": event.id,
+            "title": event.summary,
+            "start": occ.start.isoformat(),
+            "end": occ.end.isoformat(),
+            "platform": platform,
+            "join_url": url,
+            "location": event.location,
+            "participants": [p for p in people if p],
+            "files": len(event.links or []),
+            "description": description,
+            "agenda": points,
+        }
+    return None
 
 
 def countdowns(db: Session, now: datetime | None = None) -> list[dict]:

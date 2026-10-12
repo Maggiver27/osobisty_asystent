@@ -7,10 +7,12 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import __version__
-from ..services import backups, demo, settings
+from ..models import Event
+from ..services import agenda, backups, demo, settings
 from .deps import get_db, require_session
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -45,7 +47,11 @@ def weather(request: Request, db: Session = Depends(get_db)) -> dict:
 def dashboard(db: Session = Depends(get_db)) -> dict:
     tz = settings.get(db, "location.timezone")
     today = datetime.now(ZoneInfo(tz)).date()
-    return demo.dashboard(today, tz)
+    data = demo.dashboard(today, tz)
+    # Pulpit przechodzi na prawdziwe dane moduł po module: gdy masz już kalendarz, spotkanie jest z niego.
+    if db.scalar(select(Event.id).where(Event.deleted_at.is_(None)).limit(1)) is not None:
+        data["next_meeting"] = agenda.next_meeting(db)
+    return data
 
 
 @router.get("/backups", dependencies=[Depends(require_session)])

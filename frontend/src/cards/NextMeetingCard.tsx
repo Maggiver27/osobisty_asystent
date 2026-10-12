@@ -44,21 +44,23 @@ export function NextMeetingCard({ meeting, now, tz }: { meeting: Dashboard["next
             {formatTime(meeting.start, tz, lang)} – {formatTime(meeting.end, tz, lang)} ({durationLabel(meeting.start, meeting.end, lang)})
           </p>
         </div>
-        <a href={meeting.join_url} target="_blank" rel="noreferrer" className="btn-primary px-5" data-testid="join">
-          <Video className="h-4 w-4" /> {t("meeting.join")}
-        </a>
+        {meeting.join_url && (
+          <a href={meeting.join_url} target="_blank" rel="noreferrer noopener" className="btn-primary px-5" data-testid="join">
+            <Video className="h-4 w-4" /> {t("meeting.join")}
+          </a>
+        )}
         <EllipsisVertical className="mt-2 h-4 w-4 text-text-mute" />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-text-dim">
         <span className="flex items-center gap-1.5">
-          <MonitorPlay className="h-4 w-4" /> {PLATFORM[meeting.platform] ?? meeting.location}
+          <MonitorPlay className="h-4 w-4" /> {PLATFORM[meeting.platform] ?? (meeting.location || t("meeting.inPerson"))}
         </span>
         <span className="flex items-center gap-1.5">
           <Users className="h-4 w-4" /> {shown}
           {more > 0 ? ` +${more}` : ""}
         </span>
       </div>
-      <p className="mt-2.5 text-[13px] leading-snug text-text-dim">{meeting.description}</p>
+      {meeting.description && <p className="mt-2.5 line-clamp-3 text-[13px] leading-snug text-text-dim">{meeting.description}</p>}
       <div className="mt-3 grid grid-cols-4 gap-1 rounded-lg border border-line p-1" role="tablist">
         {tabs.map(({ id, label }) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`tab truncate ${tab === id ? "tab-active" : ""}`}>
@@ -67,13 +69,14 @@ export function NextMeetingCard({ meeting, now, tz }: { meeting: Dashboard["next
         ))}
       </div>
       <div className="mt-2 min-h-0 overflow-y-auto">
-        {tab === "agenda" && (
+        {tab === "agenda" && meeting.agenda.length === 0 && <p className="py-3 text-[13px] text-text-dim">{t("meeting.agenda.empty")}</p>}
+        {tab === "agenda" && meeting.agenda.length > 0 && (
           <ol className="divide-y divide-line/60">
             {meeting.agenda.map((point, i) => (
-              <li key={point.title} className="flex items-center gap-3 py-2 text-[13.5px]">
+              <li key={`${i}-${point.title}`} className="flex items-center gap-3 py-2 text-[13.5px]">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-[12px] text-text-dim">{i + 1}</span>
                 <span className="flex-1 truncate">{point.title}</span>
-                <span className="text-[12.5px] text-text-dim">{point.minutes} min</span>
+                {point.minutes != null && <span className="text-[12.5px] text-text-dim">{point.minutes} min</span>}
               </li>
             ))}
           </ol>

@@ -91,6 +91,7 @@ export type Dashboard = {
   tasks: TaskItem[];
   inbox: { counts: { important: number; others: number; drafts: number }; messages: Message[] };
   next_meeting: {
+    id?: number;
     title: string;
     start: string;
     end: string;
@@ -100,7 +101,7 @@ export type Dashboard = {
     participants: string[];
     files: number;
     description: string;
-    agenda: { title: string; minutes: number }[];
+    agenda: { title: string; minutes: number | null }[];
   } | null;
   commitments: { mine: Commitment[]; waiting: Commitment[]; follow_ups: Commitment[] };
   smart_planning: { suggestions: string[]; focus: { start: string; end: string; reason: string } | null };

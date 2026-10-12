@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from alembic import command
 
@@ -47,6 +47,28 @@ def test_dashboard_demo(logged_in):
     start = datetime.fromisoformat(data["agenda"][0]["start"])
     assert start.tzinfo is not None and (start.hour, start.minute) == (8, 30)
     assert data["next_meeting"]["agenda"][1]["minutes"] == 25
+
+
+def test_dashboard_next_meeting_comes_from_calendar(logged_in):
+    start = (datetime.now(timezone.utc) + timedelta(hours=2)).replace(microsecond=0, tzinfo=None)
+    event = {
+        "summary": "Przegląd projektu",
+        "start": start.isoformat(),
+        "end": (start + timedelta(hours=1)).isoformat(),
+        "tz": "UTC",
+        "description": "Plan na Q4.\n- Postępy (15 min)\n- Ryzyka\nDołącz: https://meet.google.com/abc-defg-hij.",
+        "attendees": [{"name": "Sarah", "email": "sarah@example.com"}, {"name": "", "email": "ja@example.com", "organizer": True}],
+    }
+    # Sam kalendarz bez spotkań: karta pokazuje „brak”, a nie przykład.
+    logged_in.post("/api/calendar/events", json={"summary": "Fryzjer", "start": start.isoformat(), "tz": "UTC"})
+    assert logged_in.get("/api/dashboard").json()["next_meeting"] is None
+    assert logged_in.post("/api/calendar/events", json=event).status_code == 200
+    meeting = logged_in.get("/api/dashboard").json()["next_meeting"]
+    assert meeting["title"] == "Przegląd projektu" and meeting["platform"] == "meet"
+    assert meeting["join_url"] == "https://meet.google.com/abc-defg-hij"
+    assert meeting["participants"] == ["Sarah"]
+    assert meeting["agenda"] == [{"title": "Postępy", "minutes": 15}, {"title": "Ryzyka", "minutes": None}]
+    assert meeting["description"].startswith("Plan na Q4.")
 
 
 def test_frontend_is_served_with_spa_fallback(client):
