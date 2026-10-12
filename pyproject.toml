@@ -16,6 +16,8 @@ dependencies = [
     # Kalendarz: serie wydarzeń (RFC 5545) i pliki .ics / CalDAV.
     "python-dateutil>=2.9",
     "icalendar>=6.1",
+    # Asystent: opcjonalny tryb hybryda/chmura (Claude) – bez klucza API nic nie wysyła.
+    "anthropic>=1.0",
     # Windows nie ma systemowej bazy stref czasowych IANA, zoneinfo bierze ją z pakietu tzdata.
     "tzdata; sys_platform == 'win32'",
 ]

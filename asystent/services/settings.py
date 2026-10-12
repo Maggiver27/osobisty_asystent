@@ -116,6 +116,30 @@ def _regions(value: object) -> list[str]:
     return sorted(set(value))
 
 
+AI_CATEGORIES = ("tasks", "calendar", "shifts", "planner", "reminders", "delete")
+AI_DEFAULT_PERMISSIONS = {"tasks": "ask", "calendar": "ask", "shifts": "ask", "planner": "ask", "reminders": "auto", "delete": "ask"}
+
+
+def _permissions(value: object) -> dict:
+    # Wyłączone / Pytaj mnie / Rób sam dla każdego rodzaju działania asystenta (zmienia tylko użytkownik).
+    if not isinstance(value, dict):
+        raise ValueError("uprawnienia: słownik rodzaj → off | ask | auto")
+    out = dict(AI_DEFAULT_PERMISSIONS)
+    for key, mode in value.items():
+        if key not in AI_CATEGORIES or mode not in ("off", "ask", "auto"):
+            raise ValueError(f"uprawnienia: rodzaje {', '.join(AI_CATEGORIES)}, wartości off | ask | auto")
+        out[key] = mode
+    if out["delete"] == "auto":
+        raise ValueError("usuwanie i operacje masowe zawsze wymagają zatwierdzenia")
+    return out
+
+
+def _model_name(value: object) -> str:
+    if not isinstance(value, str) or len(value) > 100 or not re.fullmatch(r"[\w.:/@-]*", value.strip()):
+        raise ValueError("nazwa modelu: litery, cyfry i . : / - _")
+    return value.strip()
+
+
 def _timezone(value: object) -> str:
     try:
         ZoneInfo(str(value))
@@ -159,6 +183,15 @@ DEFINITIONS: dict[str, SettingDef] = {
     "location.longitude": SettingDef(-0.8084, _number(-180, 180)),
     "location.timezone": SettingDef("Europe/London", _timezone),
     "ai.mode": SettingDef("local", _choice("local", "hybrid", "cloud")),
+    "ai.model": SettingDef("", _model_name),  # pusty = pierwszy dostępny w Ollamie (najpierw qwen3, bielik, gemma3…)
+    "ai.vision_model": SettingDef("", _model_name),  # do zdjęć (np. grafiku): gemma3, qwen2.5vl, llava
+    "ai.protocol": SettingDef("auto", _choice("auto", "native", "json")),  # narzędzia: natywne w Ollamie albo przez JSON
+    "ai.permissions": SettingDef(dict(AI_DEFAULT_PERMISSIONS), _permissions),
+    "ai.style": SettingDef("short", _choice("short", "detailed")),
+    "ai.briefing_ai": SettingDef(False, _flag),  # tekst briefingu pisany przez AI (liczby i tak liczy kod)
+    "ai.cloud_key": SettingDef("", _text(300), secret=True),  # klucz API Anthropic (tylko tryb hybryda / chmura)
+    "ai.cloud_model": SettingDef("claude-opus-5-5", _choice("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")),
+    "ai.cloud_limit_usd": SettingDef(10, _integer(0, 1000)),  # miesięczny limit; po przekroczeniu tryb lokalny
     "dashboard.cards": SettingDef([{"id": card, "visible": True} for card in DASHBOARD_CARDS], _cards),
     "notify.ntfy_server": SettingDef("https://ntfy.sh", _url),
     "notify.ntfy_topic": SettingDef("", _ntfy_topic),
