@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .models import Override, OverrideMode, Roster, ShiftInstance, ShiftType, Source
+from .models import Kind, Override, OverrideMode, Roster, ShiftInstance, ShiftType, Source
 
 
 def localize(day: date, wall: time, zone: ZoneInfo) -> datetime:
@@ -22,11 +22,16 @@ def localize(day: date, wall: time, zone: ZoneInfo) -> datetime:
     return aware.astimezone(timezone.utc).astimezone(zone)
 
 
-def shift_window(day: date, shift: ShiftType, zone: ZoneInfo) -> tuple[datetime, datetime] | tuple[None, None]:
-    if not shift.is_work:
+def shift_window(
+    day: date, shift: ShiftType, zone: ZoneInfo, times: tuple[time, time] | None = None
+) -> tuple[datetime, datetime] | tuple[None, None]:
+    """Początek i koniec zmiany; `times` nadpisuje godziny (wyjątek na jeden dzień)."""
+    times = times or shift.times_on(day)
+    if times is None:
         return None, None
-    end_day = day + timedelta(days=1) if shift.crosses_midnight else day
-    return localize(day, shift.start, zone), localize(end_day, shift.end, zone)
+    start, end = times
+    end_day = day + timedelta(days=1) if end <= start else day
+    return localize(day, start, zone), localize(end_day, end, zone)
 
 
 def _days(start: date, end: date) -> Iterator[date]:
@@ -71,17 +76,18 @@ def expand(
         if len(replaces) > 1:
             raise ValueError(f"Więcej niż jedna zamiana na {day}")
         if replaces:
-            planned = [(replaces[0].code, Source.OVERRIDE, replaces[0].note)]
+            planned = [(replaces[0], Source.OVERRIDE)]
         else:
-            planned = [(roster.code_on(day), Source.PATTERN, "")]
-        planned += [(o.code, Source.OVERRIDE, o.note) for o in day_overrides if o.mode is OverrideMode.ADD]
+            planned = [(Override(day, roster.code_on(day)), Source.PATTERN)]
+        planned += [(o, Source.OVERRIDE) for o in day_overrides if o.mode is OverrideMode.ADD]
 
-        for index, (code, source, note) in enumerate(planned):
-            shift = roster.shift_type(code)
-            if index > 0 and not shift.is_work:
-                raise ValueError(f"Dodatkowa zmiana na {day} musi być zmianą roboczą, a nie {code!r}")
-            begin, finish = shift_window(day, shift, roster.zone)
-            result.append(ShiftInstance(roster.roster_id, day, shift, begin, finish, source, note))
+        for index, (item, source) in enumerate(planned):
+            shift = roster.shift_type(item.code)
+            custom = (item.start, item.end) if item.start is not None else None
+            if index > 0 and not (shift.has_times or custom):
+                raise ValueError(f"Dodatkowa zmiana na {day} musi mieć godziny, a {item.code!r} ich nie ma")
+            begin, finish = shift_window(day, shift, roster.zone, custom)
+            result.append(ShiftInstance(roster.roster_id, day, shift, begin, finish, source, item.note, item.ref))
 
     return sorted(result, key=lambda s: (s.day, s.start or datetime.min.replace(tzinfo=timezone.utc)))
 
@@ -109,13 +115,18 @@ class Summary:
     shifts: int
     worked: timedelta
     days_by_code: dict[str, int]
+    on_call: timedelta = timedelta(0)
+    days_by_kind: dict[str, int] | None = None
 
 
 def summarize(instances: Iterable[ShiftInstance]) -> Summary:
     items = list(instances)
     work = [s for s in items if s.shift.is_work]
+    on_call = [s for s in items if s.kind is Kind.ON_CALL and s.start is not None]
     return Summary(
         shifts=len(work),
         worked=sum((s.worked for s in work), timedelta(0)),
         days_by_code=dict(Counter(s.shift.code for s in items)),
+        on_call=sum((s.duration for s in on_call), timedelta(0)),
+        days_by_kind=dict(Counter(str(s.kind) for s in items)),
     )

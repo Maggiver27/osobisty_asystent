@@ -7,7 +7,7 @@ a kalendarz docelowy sam pokaże je w lokalnej strefie.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 
 from .models import ShiftInstance
@@ -38,7 +38,13 @@ def _fold(line: str) -> list[str]:
     return [parts[0]] + [" " + p for p in parts[1:]]
 
 
-def to_ics(instances: Iterable[ShiftInstance], calendar_name: str = "Grafik", now: datetime | None = None) -> str:
+def to_ics(
+    instances: Iterable[ShiftInstance],
+    calendar_name: str = "Grafik",
+    now: datetime | None = None,
+    alarm_minutes: Callable[[ShiftInstance], int | None] | None = None,
+) -> str:
+    """`alarm_minutes` zwraca, ile minut przed zmianą ma przypomnieć kalendarz (VALARM), albo None."""
     stamp = _utc(now or datetime.now(timezone.utc))
     lines = [
         "BEGIN:VCALENDAR",
@@ -49,7 +55,7 @@ def to_ics(instances: Iterable[ShiftInstance], calendar_name: str = "Grafik", no
     ]
     seen: Counter[str] = Counter()
     for shift in instances:
-        if not shift.shift.is_work:
+        if shift.start is None:
             continue
         # Stały UID: ponowny eksport tego samego dnia daje to samo zdarzenie.
         base = f"{shift.roster_id}-{shift.day:%Y%m%d}-{shift.source}-{shift.shift.code}"
@@ -64,7 +70,10 @@ def to_ics(instances: Iterable[ShiftInstance], calendar_name: str = "Grafik", no
             f"DTEND:{_utc(shift.end)}",
             f"SUMMARY:{_escape(summary)}",
             "TRANSP:OPAQUE",
-            "END:VEVENT",
         ]
+        minutes = alarm_minutes(shift) if alarm_minutes else None
+        if minutes:
+            lines += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_escape(summary)}", f"TRIGGER:-PT{int(minutes)}M", "END:VALARM"]
+        lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "".join(folded + "\r\n" for line in lines for folded in _fold(line))

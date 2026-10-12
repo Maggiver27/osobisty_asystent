@@ -16,14 +16,14 @@ from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
 from .ics import to_ics
-from .models import Override, OverrideMode, Roster, ShiftType
+from .models import Kind, Override, OverrideMode, Roster, ShiftType
 from .rotation import expand, rest_violations, summarize
 from .templates import TEMPLATES, resolve
 
 WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"]
 DEFAULT_NAMES = {"D": "Zmiana dzienna", "N": "Zmiana nocna"}
 # Rodzaje dni bez pracy dostępne zawsze, np. do --swap 2026-12-24=U.
-LEAVE_TYPES = (ShiftType("U", "Urlop"), ShiftType("C", "L4 / chorobowe"))
+LEAVE_TYPES = (ShiftType("U", "Urlop", kind=Kind.LEAVE), ShiftType("C", "L4 / chorobowe", kind=Kind.SICK))
 _SHIFT_RE = re.compile(r"([A-Z])=(\d{1,2}:\d{2})-(\d{1,2}:\d{2})(?:/(\d+))?")
 
 
@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Grafik {start:%d.%m.%Y} – {end:%d.%m.%Y} ({args.tz}), wzorzec: {pattern.name}")
     for item in shifts:
         line = f"{WEEKDAYS[item.day.weekday()]:>3} {item.day:%d.%m}  {item.shift.code}  {item.shift.name:16}"
-        if item.shift.is_work:
+        if item.start is not None:
             line += f" {item.start:%H:%M}–{item.end:%H:%M}  {_hours(item.worked)}"
         if item.source == "override":
             line += "  [wyjątek]"

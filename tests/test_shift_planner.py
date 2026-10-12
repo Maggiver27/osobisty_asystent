@@ -227,3 +227,53 @@ class CliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FlexibilityTest(unittest.TestCase):
+    """Rodzaje dni, godziny wg dnia tygodnia, własne godziny na dzień, przerwy płatne."""
+
+    def test_kind_defaults_and_validation(self):
+        from shift_planner import Kind
+
+        self.assertIs(ShiftType("D", "Dzień", time(6), time(18)).kind, Kind.WORK)
+        self.assertIs(ShiftType("O", "Wolne").kind, Kind.OFF)
+        self.assertIs(ShiftType("U", "Urlop", kind="leave").kind, Kind.LEAVE)
+        with self.assertRaises(ValueError):
+            ShiftType("Y", "Dyżur bez godzin", kind="on_call")
+
+    def test_weekday_times(self):
+        saturday_short = ShiftType("D", "Dzień", time(6), time(18), weekday_times=((6, time(8), time(16)),))
+        r = Roster("r1", resolve("1D"), (saturday_short,), date(2026, 10, 16), TZ, date(2026, 10, 16))
+        shifts = expand([r], date(2026, 10, 16), date(2026, 10, 17))  # piątek, sobota
+        self.assertEqual([(s.start.hour, s.end.hour) for s in shifts], [(6, 18), (8, 16)])
+        with self.assertRaises(ValueError):
+            ShiftType("D", "x", time(6), time(18), weekday_times=((8, time(1), time(2)),))
+
+    def test_custom_times_for_one_day(self):
+        r = roster("4na4", date(2026, 10, 14))
+        late = Override(date(2026, 10, 15), "D", start=time(6), end=time(20), note="zostaję dłużej", ref=42)
+        shifts = expand([r], date(2026, 10, 15), date(2026, 10, 15), [late])
+        self.assertEqual(shifts[0].duration, timedelta(hours=14))
+        self.assertEqual(shifts[0].ref, 42)
+
+    def test_partial_leave_does_not_count_as_work(self):
+        r = roster("4na4", date(2026, 10, 14))
+        half = Override(date(2026, 10, 15), "U", start=time(6), end=time(12))
+        shifts = expand([r], date(2026, 10, 15), date(2026, 10, 15), [half])
+        self.assertEqual(shifts[0].duration, timedelta(hours=6))
+        self.assertEqual(shifts[0].worked, timedelta(0))
+        self.assertEqual(summarize(shifts).shifts, 0)
+
+    def test_paid_break_and_on_call(self):
+        paid = ShiftType("D", "Dzień", time(6), time(18), break_minutes=30, break_paid=True)
+        call = ShiftType("Y", "Dyżur", time(18), time(6), kind="on_call")
+        r = Roster("r1", resolve("1D 1Y"), (paid, call), date(2026, 10, 14), TZ, date(2026, 10, 14))
+        shifts = expand([r], date(2026, 10, 14), date(2026, 10, 15))
+        summary = summarize(shifts)
+        self.assertEqual(summary.worked, timedelta(hours=12))
+        self.assertEqual(summary.on_call, timedelta(hours=12))
+        self.assertEqual(summary.days_by_kind, {"work": 1, "on_call": 1})
+
+    def test_override_times_must_be_complete(self):
+        with self.assertRaises(ValueError):
+            Override(date(2026, 10, 15), "D", start=time(6))

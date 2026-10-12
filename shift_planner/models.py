@@ -32,6 +32,21 @@ class Source(StrEnum):
     OVERRIDE = "override"
 
 
+class Kind(StrEnum):
+    """Rodzaj dnia: decyduje o godzinach pracy, urlopie, statystykach i stawkach."""
+
+    WORK = "work"  # praca
+    ON_CALL = "on_call"  # dyżur / gotowość: liczony osobno
+    TRAINING = "training"  # szkolenie: liczy się do czasu pracy
+    LEAVE = "leave"  # urlop: zużywa pulę urlopu
+    SICK = "sick"  # L4 / chorobowe
+    OFF = "off"  # wolne
+
+
+WORKING_KINDS = frozenset({Kind.WORK, Kind.TRAINING})
+TIMED_KINDS = frozenset({Kind.WORK, Kind.TRAINING, Kind.ON_CALL})
+
+
 @dataclass(frozen=True)
 class ShiftType:
     code: str
@@ -39,6 +54,10 @@ class ShiftType:
     start: time | None = None
     end: time | None = None
     break_minutes: int = 0
+    kind: Kind | None = None  # domyślnie: praca, gdy są godziny; wolne, gdy ich nie ma
+    break_paid: bool = False
+    # Inne godziny w wybrane dni tygodnia: ((1=pon … 7=nd, start, koniec), …), np. sobota 08–16.
+    weekday_times: tuple[tuple[int, time, time], ...] = ()
 
     def __post_init__(self) -> None:
         if not _CODE_RE.fullmatch(self.code):
@@ -49,14 +68,39 @@ class ShiftType:
             raise ValueError(f"Zmiana {self.code}: początek i koniec są równe")
         if self.break_minutes < 0:
             raise ValueError(f"Zmiana {self.code}: przerwa nie może być ujemna")
+        if self.kind is None:
+            object.__setattr__(self, "kind", Kind.WORK if self.start is not None else Kind.OFF)
+        else:
+            object.__setattr__(self, "kind", Kind(self.kind))
+        if self.kind in TIMED_KINDS and self.start is None:
+            raise ValueError(f"Zmiana {self.code}: ten rodzaj dnia wymaga godzin")
+        seen = set()
+        for weekday, start, end in self.weekday_times:
+            if not 1 <= weekday <= 7 or weekday in seen:
+                raise ValueError(f"Zmiana {self.code}: nieprawidłowy dzień tygodnia {weekday}")
+            if start == end:
+                raise ValueError(f"Zmiana {self.code}: początek i koniec są równe")
+            seen.add(weekday)
 
     @property
-    def is_work(self) -> bool:
+    def has_times(self) -> bool:
         return self.start is not None
 
     @property
+    def is_work(self) -> bool:
+        """Czy liczy się do czasu pracy (praca, szkolenie)."""
+        return self.has_times and self.kind in WORKING_KINDS
+
+    @property
     def crosses_midnight(self) -> bool:
-        return self.is_work and self.end <= self.start
+        return self.has_times and self.end <= self.start
+
+    def times_on(self, day: date) -> tuple[time, time] | None:
+        """Godziny tej zmiany w danym dniu (z uwzględnieniem dnia tygodnia)."""
+        for weekday, start, end in self.weekday_times:
+            if weekday == day.isoweekday():
+                return start, end
+        return (self.start, self.end) if self.has_times else None
 
 
 OFF_SHIFT = ShiftType(OFF, "Wolne")
@@ -139,6 +183,15 @@ class Override:
     code: str
     mode: OverrideMode = OverrideMode.REPLACE
     note: str = ""
+    start: time | None = None  # własne godziny tylko na ten dzień (np. „zostaję do 20:00”, pół dnia urlopu)
+    end: time | None = None
+    ref: object = None  # identyfikator po stronie aplikacji (np. id w bazie), przekazywany do ShiftInstance
+
+    def __post_init__(self) -> None:
+        if (self.start is None) != (self.end is None):
+            raise ValueError(f"Wyjątek {self.day}: podaj obie godziny albo żadnej")
+        if self.start is not None and self.start == self.end:
+            raise ValueError(f"Wyjątek {self.day}: początek i koniec są równe")
 
 
 @dataclass(frozen=True)
@@ -150,6 +203,11 @@ class ShiftInstance:
     end: datetime | None
     source: Source
     note: str = ""
+    ref: object = None
+
+    @property
+    def kind(self) -> Kind:
+        return self.shift.kind
 
     @property
     def duration(self) -> timedelta:
@@ -161,4 +219,8 @@ class ShiftInstance:
 
     @property
     def worked(self) -> timedelta:
-        return max(self.duration - timedelta(minutes=self.shift.break_minutes), timedelta(0))
+        """Czas pracy: długość minus przerwa niepłatna; dla urlopu, L4 i dyżuru zero."""
+        if not self.shift.is_work:
+            return timedelta(0)
+        unpaid = timedelta(0) if self.shift.break_paid else timedelta(minutes=self.shift.break_minutes)
+        return max(self.duration - unpaid, timedelta(0))
