@@ -79,14 +79,7 @@ Research zakłada Google, Microsoft, Proton i CalDAV jednocześnie. Trzeba spisa
 
 ## Proponowana kolejność budowy
 
-| Etap | Zakres | Daje Ci |
-|---|---|---|
-| **1** | Grafik zmianowy + eksport `.ics` (✅ rdzeń w repo) | Grafik 4 na 4 w Google Calendar od zaraz, bez logowania OAuth |
-| 2 | Odczyt Google Calendar (`syncToken`, 410) + konflikty z grafikiem | Widzisz kolizje wydarzeń ze zmianami |
-| 3 | Zadania + planowanie na dni wolne (najpierw heurystyka, CP-SAT później) | „Gdzie zmieszczę 2 h na X?” |
-| 4 | Briefing dopasowany do zmiany + push na telefon + cisza po nocce | Proaktywność bez spamu |
-| 5 | Poczta tylko do odczytu: prośby i zobowiązania | Commitment Engine z researchu |
-| 6 | Działania z zatwierdzaniem (szkic → zgoda → wysyłka), głos | Poziomy L2–L3 |
+Pełny plan z etapami, architekturą i panelem: **[plan-budowy.md](plan-budowy.md)**.
 
 ## Źródła sprawdzone przy ocenie
 - Zamknięcie Clockwise: <https://www.thestack.technology/clockwises-team-joins-salesforce-sunsetting-platform-as-they-go/>

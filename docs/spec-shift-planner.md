@@ -6,29 +6,49 @@ Status: **specyfikacja + rdzeń zaimplementowany** (`shift_planner/`). Uzupełni
 
 Kalendarz asystenta ma umieć to, co **My Shift Planner**, czyli ustawić grafik typu „4 na 4” w kilka sekund, nanieść go na kalendarz i obsłużyć zamiany, urlopy i nadgodziny. Do tego dochodzi to, czego taka aplikacja nie zrobi: grafik staje się **źródłem dostępności** dla całego asystenta. Na jego podstawie asystent planuje spotkania i zadania, ustawia porę briefingu i ciszę po nocce.
 
-## 2. Funkcje
+## 2. Funkcje: wszystko z My Shift Planner + elastyczność
 
-| Funkcja | My Shift Planner | Asystent | Etap |
-|---|---|---|---|
-| Własne rodzaje zmian (kod, nazwa, godziny, przerwa, kolor) | ✅ | ✅ `ShiftType` | 1 ✅ |
-| Wzorce rotacji: 4 na 4, DuPont, własne | ✅ | ✅ 8 gotowych + dowolny zapis `"2D 2N 4O"` | 1 ✅ |
-| Nocki przez północ | ✅ | ✅ należą do dnia rozpoczęcia | 1 ✅ |
-| Poprawne godziny przy zmianie czasu (13 h / 11 h) | ? | ✅ liczone w UTC | 1 ✅ |
-| Zamiana dnia, urlop, L4 | ✅ | ✅ `Override(REPLACE)` | 1 ✅ |
-| Nadgodziny (druga zmiana w dniu) | ✅ | ✅ `Override(ADD)` | 1 ✅ |
-| Zmiana grafiku od daty bez psucia historii | częściowo | ✅ wersje `Roster` (`valid_from`/`valid_to`) | 1 ✅ |
-| Podsumowanie godzin | ✅ | ✅ `summarize()` | 1 ✅ |
-| Ostrzeżenie o zbyt krótkim odpoczynku (<11 h) | ❌ | ✅ `rest_violations()` | 1 ✅ |
-| Eksport do Google/Apple/Outlook | ✅ (Pro: synchronizacja) | ✅ plik `.ics` ze stałymi UID | 1 ✅ |
-| Wynagrodzenie (stawka, dodatek nocny/weekendowy/świąteczny) | ✅ | 📋 §9 | 2 |
-| Bezpośredni zapis do Google Calendar przez API | — | 📋 §8 | 2 |
-| Alarm przed zmianą | ✅ | 📋 przez Notification Engine | 4 |
-| Notatki do dnia | ✅ | 📋 pole `note` jest, brak UI | 2 |
-| Kilka grafików (np. partnera) i porównanie | ✅ | 📋 kilka `Roster` z różnym `roster_id` | 3 |
-| Pytania głosowe/tekstowe o grafik | ❌ | 📋 §7 | 3 |
-| Planowanie spotkań i zadań wokół zmian | ❌ | 📋 §6 | 3 |
+Lista funkcji My Shift Planner pochodzi z opisów aplikacji w App Store i Google Play oraz z FAQ producenta (stan na 10.2026). Etapy odpowiadają [planowi budowy](plan-budowy.md).
 
-✅ zrobione · 📋 zaplanowane
+### 2.1. Zgodność z My Shift Planner
+
+| Funkcja My Shift Planner | U nas | Status / etap |
+|---|---|---|
+| Kalendarz zmian (widok miesiąca z kolorami) | widok miesiąca, roku i listy; kolor i ikona rodzaju zmiany | 1 |
+| Własne rodzaje zmian (nazwa, skrót, godziny, kolor) | `ShiftType` + kolor, ikona, rodzaj dnia | ✅ rdzeń, UI w 1 |
+| Wzorce: 4 On / 4 Off, DuPont, Continental, własne powtarzalne | 8 gotowych + dowolny zapis `"2D 2N 4O"` (Continental różni się między firmami, więc wpisujesz swój układ) | ✅ |
+| Grafiki niepowtarzalne (ręczne wpisywanie dni) | tryb „malowania”: wybierasz zmianę i stukasz w dni | 1 |
+| Wiele grafików / rot | osobne kalendarze zmian (praca główna, druga praca, partner) | 1 |
+| Alarmy i powiadomienia przed zmianą | push na telefon (ntfy), osobny czas dla każdego rodzaju zmiany | 1 (podstawa), 4 (cisza nocna, eskalacja) |
+| Notatki i przypomnienia do dnia | notatka + przypomnienie na dzień | 1 |
+| Nadgodziny | `Override(ADD)` + własne godziny | ✅ rdzeń, UI w 1 |
+| Urlop roczny (limit, wykorzystany, pozostały) | pula dni lub godzin na rok urlopowy, liczona automatycznie | 1 |
+| Choroba i inne nieobecności | rodzaje dni: urlop, L4, szkolenie, dyżur, wolne | ✅ rdzeń, rozszerzenie w 1 |
+| Wynagrodzenie: stawka godzinowa, szacunek brutto | stawki per rodzaj zmiany, dodatki (noc, weekend, święto, nadgodziny), nieopłacane przerwy | 1 |
+| Raporty i podsumowania czasu pracy | tydzień, miesiąc, okres rozliczeniowy, rok; eksport CSV/PDF | ✅ podstawa (`summarize`), reszta w 1 |
+| Synchronizacja z kalendarzem urządzenia | `.ics` teraz, zapis do Google Calendar przez API w etapie 2 | ✅ `.ics`, 2 |
+| Udostępnianie grafiku partnerowi / rodzinie / współpracownikom | link tylko do odczytu albo subskrypcja `.ics`; nakładka grafiku partnera i wyszukiwarka „wspólne wolne” | 1 |
+| Widżety | karta „Grafik 14 dni” i chip zmiany na panelu. Na ekranie telefonu PWA nie może mieć widżetu, więc zastępczo dostajesz codzienne powiadomienie „Jutro: N 18–06”. Prawdziwy widżet wymaga małej aplikacji Android (później). | 1 / później |
+| Kopia zapasowa i przywracanie, synchronizacja w chmurze | nocny backup bazy + eksport/import JSON; dane są na Twoim serwerze, więc telefon i komputer widzą to samo | 0–1 |
+| Personalizacja (kolory, motyw) | tokeny kolorów, tapeta, PL/EN | 0 |
+
+### 2.2. Ponad My Shift Planner (elastyczność)
+
+| Funkcja | Po co | Status / etap |
+|---|---|---|
+| Poprawne godziny przy zmianie czasu (13 h / 11 h) | prawidłowe godziny i wypłata za nocki | ✅ |
+| Zmiana grafiku od daty bez psucia historii | przejście z 4 na 4 na 3 na 3 nie zmienia przeszłych miesięcy | ✅ |
+| Ostrzeżenie o odpoczynku < 11 h | „quick return” po zamianie | ✅ |
+| Inne godziny tylko na jeden dzień | „w piątek zostaję do 20:00” | 1 |
+| Godziny zależne od dnia tygodnia | np. sobota 08–16, a w tygodniu 06–18 w tym samym wzorcu | 1 |
+| Kilka zmian w dniu, zmiany dzielone | np. 06–10 i 16–20 | ✅ rdzeń (`ADD`), UI w 1 |
+| Część dnia urlopu (godziny) | wyjście wcześniej, wizyta lekarska | 1 |
+| Dyżur / gotowość (on-call) | liczony osobno w statystykach i stawkach | 1 |
+| Rejestr zamian | kto komu „wisi” zmianę | 1 |
+| Święta UK (Anglia i Walia) z gov.uk | dodatki świąteczne, oznaczenie w kalendarzu | 1 |
+| Import grafiku ze zdjęcia lub PDF z pracy | AI odczytuje tabelę, Ty zatwierdzasz podgląd | 4 |
+| Ustawianie grafiku głosem lub czatem | §7 | 4 |
+| Planowanie spotkań, zadań, briefingu i ciszy wokół zmian | §6 | 2–4 |
 
 ## 3. Model danych
 
@@ -46,6 +66,14 @@ Zasady:
 - **Zmiana grafiku od daty X** oznacza nowy `Roster` z `valid_from = X`, a poprzedni dostaje `valid_to = X − 1`. Wersje nie mogą się nakładać. Przeszłe zmiany zostają nietknięte.
 - **Wyjątki** mają pierwszeństwo przed wzorcem. Na dzień przypada najwyżej jedno `REPLACE`, a `ADD` dodaje tylko zmiany robocze.
 - **Instancje są wyliczane** z wzorca i wyjątków, więc w bazie trzymamy tylko `Roster` i `Override`. Dzięki temu zmiana wzorca nie wymaga przepisywania setek wierszy.
+
+Rozszerzenia modelu w etapie 1, potrzebne do funkcji z §2:
+- **`ShiftCalendar`**: osobny grafik (praca główna, druga praca, partner). Wersje `Roster` nie mogą się nakładać w obrębie jednego kalendarza, ale różne kalendarze mogą.
+- **`ShiftType.kind`**: `work | on_call | leave | sick | training | off`. Decyduje o statystykach, puli urlopu i stawkach. Do tego `color` i `icon`.
+- **`ShiftType.weekday_times`**: opcjonalne godziny dla wybranych dni tygodnia (np. sobota 08–16).
+- **`Override.start/end`**: własne godziny na ten jeden dzień, także częściowy urlop. `Override.counterpart` wskazuje osobę przy zamianie (rejestr zamian).
+- **`LeaveAllowance`**: rok urlopowy, pula dni lub godzin, przeniesienie.
+- **`PayRules`**: stawka bazowa, okna i mnożniki dodatków, okres rozliczeniowy (tydzień / 4 tygodnie / miesiąc).
 
 Docelowy schemat SQLite:
 
@@ -149,7 +177,7 @@ Przykład wyniku z LLM (structured output, walidowany przed zapisem):
   - zmiany ręczne w Google w tym kalendarzu są nadpisywane, bo źródłem prawdy jest grafik lokalny. Asystent informuje o tym przy konfiguracji.
 - Alternatywa bez OAuth: subskrypcja URL do pliku `.ics` serwowanego przez asystenta. Google odświeża ją jednak rzadko (nawet co kilkanaście godzin).
 
-## 9. Statystyki i wynagrodzenie (etap 2)
+## 9. Statystyki i wynagrodzenie (etap 1)
 
 Konfiguracja: stawka bazowa, dodatek nocny (godziny np. 22:00–06:00), weekendowy, świąteczny i za nadgodziny. Święta w UK pobieramy z `https://www.gov.uk/bank-holidays.json`, w PL liczymy algorytmem. Godziny nocne liczymy z dokładnością do minuty i w UTC, więc nocka z 13 h daje 13 h do wypłaty. Raport: godziny, liczba nocek i weekendów, nadgodziny, urlop wykorzystany i pozostały, szacunek wypłaty brutto.
 

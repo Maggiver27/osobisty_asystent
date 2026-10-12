@@ -3,8 +3,10 @@
 Osobisty asystent: kalendarz, grafik zmianowy, zadania, poczta, spotkania.
 
 ## Dokumenty
+- [`docs/plan-budowy.md`](docs/plan-budowy.md): plan budowy asystenta (architektura, panel, etapy 0–6).
 - [`docs/ocena-researchu.md`](docs/ocena-researchu.md): ocena researchu R1/R2, czyli co zostawić, co poprawić i od czego zacząć.
-- [`docs/spec-shift-planner.md`](docs/spec-shift-planner.md): specyfikacja grafiku zmianowego (4 na 4 itd.) w stylu My Shift Planner.
+- [`docs/spec-shift-planner.md`](docs/spec-shift-planner.md): specyfikacja grafiku zmianowego (4 na 4 itd.), pełna lista funkcji My Shift Planner.
+- [`docs/design/panel-mockup.webp`](docs/design/panel-mockup.webp): docelowy wygląd panelu.
 
 ## Grafik zmianowy (`shift_planner/`)
 
