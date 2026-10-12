@@ -218,10 +218,15 @@ def test_real_caldav_client(config, fake_ntfy, logged_in):
             calendar.save_event(PHONE_EVENT)
             events = calendar.search(start=datetime(2026, 10, 1), end=datetime(2026, 12, 1), event=True, expand=False)
             assert len(events) == 1 and "Basen z telefonu" in events[0].data
-            event = calendar.event_by_uid("telefon-1@example.com")
+            # Pobranie po adresie (GET), nie po UID: wyszukiwanie po UID w bibliotece caldav filtruje po stronie
+            # klienta od 1970-01-01 i na Windows kończy się OSError w datetime.astimezone() (błąd biblioteki).
+            event = calendar.event_by_url(events[0].url)
+            event.load()
             event.icalendar_component["summary"] = "Basen (z klienta)"
             event.save()
-            assert "Basen (z klienta)" in calendar.event_by_uid("telefon-1@example.com").data
+            fresh = calendar.event_by_url(events[0].url)
+            fresh.load()
+            assert "Basen (z klienta)" in fresh.data and "telefon-1@example.com" in fresh.data
             event.delete()
             assert calendar.search(start=datetime(2026, 10, 1), end=datetime(2026, 12, 1), event=True) == []
     finally:
