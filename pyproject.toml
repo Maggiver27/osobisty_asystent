@@ -1,9 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "osobisty-asystent"
 version = "0.1.0"
 description = "Osobisty asystent: grafik zmianowy, kalendarz, zadania"
 requires-python = ">=3.11"
-dependencies = []
+# Windows nie ma systemowej bazy stref czasowych IANA, zoneinfo bierze ją z pakietu tzdata.
+dependencies = ["tzdata; sys_platform == 'win32'"]
 
 [tool.setuptools]
 packages = ["shift_planner"]

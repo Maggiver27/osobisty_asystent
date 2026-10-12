@@ -1,13 +1,13 @@
 # Plan budowy osobistego asystenta: całość
 
-Wersja 2 z 12.10.2026, po Twoich decyzjach. Powiązane dokumenty: [ocena researchu](ocena-researchu.md), [specyfikacja grafiku](spec-shift-planner.md), mockup panelu [`design/panel-mockup.webp`](design/panel-mockup.webp).
+Wersja 2.1 z 12.10.2026, po Twoich decyzjach (Windows 11 Pro, darmowy Proton). Powiązane dokumenty: [ocena researchu](ocena-researchu.md), [specyfikacja grafiku](spec-shift-planner.md), mockup panelu [`design/panel-mockup.webp`](design/panel-mockup.webp).
 
 ## 0. Ustalenia
 
 | # | Twoja decyzja | Co z niej wynika |
 |---|---|---|
-| 1 | Serwer na **stacjonarnym komputerze w domu** | Asystent startuje razem z systemem, nawet bez logowania. Alarmy mają 3 zabezpieczenia na wypadek wyłączonego komputera (§2.2). Telefon łączy się przez Tailscale. |
-| 2 | **Gmail, Outlook, Proton + możliwość podłączania kolejnych** | Wspólny system konektorów i ekran „Konta”. Jedna skrzynka i jeden kalendarz z filtrem po kontach (§4). |
+| 1 | Serwer na **stacjonarnym komputerze w domu, Windows 11 Pro** | Asystent startuje razem z systemem, nawet bez logowania. Alarmy mają 3 zabezpieczenia na wypadek wyłączonego komputera (§2.2). Telefon łączy się przez Tailscale. |
+| 2 | **Gmail, Outlook, Proton (darmowy) + możliwość podłączania kolejnych** | Wspólny system konektorów i ekran „Konta”. Jedna skrzynka i jeden kalendarz z filtrem po kontach (§4). Darmowy Proton nie daje żadnego automatycznego dostępu, więc §4.1 opisuje, co z tym zrobić. |
 | 3 | **AEGIS istnieje**, podłączysz go sam później | Asystent działa samodzielnie i ma udokumentowane API oraz strumień zdarzeń do podłączenia (§10). |
 | 4 | **Wszystko chcesz ustawiać sam** | Zasada „nic na sztywno”: każdą rzecz dodajesz i zmieniasz w panelu albo czatem, z historią i cofaniem (§1, §5). |
 | – | AI i język | Moje rekomendacje, które możesz zmienić w ustawieniach: Claude Opus 5.5 oraz interfejs po polsku z przełącznikiem na angielski. |
@@ -49,10 +49,20 @@ Wersja 2 z 12.10.2026, po Twoich decyzjach. Powiązane dokumenty: [ocena researc
 | Telefon | PWA przez Tailscale + powiadomienia ntfy |
 | AI | Claude API (§7) |
 
-### 2.1. Komputer jako serwer
-- Zakładam **Windows**; Linux i macOS też zadziałają. Asystent działa jako usługa w tle, która startuje z systemem bez logowania i sama wraca po restarcie po aktualizacji Windows.
-- Plan zasilania: brak usypiania (albo zgoda na budzenie przez zadania). Opcjonalnie w BIOS: automatyczne włączenie po zaniku prądu.
-- Kopia zapasowa co noc na drugi dysk albo zaszyfrowana do chmury, z comiesięcznym testem przywracania.
+### 2.1. Komputer jako serwer (Windows 11 Pro)
+- **Usługa Windows:** asystent startuje razem z systemem, przed zalogowaniem. Po awarii albo restarcie po aktualizacji wstaje sam (WinSW albo NSSM).
+- **Nasłuch tylko lokalnie i w Tailscale.** Panel nie jest widoczny w sieci domowej ani w internecie, a zapora Windows to wymusza.
+- **BitLocker** (jest w wersji Pro): szyfrowanie dysku z bazą, które chroni dane przy kradzieży komputera.
+- **Sekrety** (tokeny Google i Microsoft, klucz Claude) leżą w Menedżerze poświadczeń Windows (DPAPI), a nie w plikach.
+- **Logowanie do panelu:** hasło + passkey (Windows Hello na komputerze, odcisk palca na telefonie).
+- **Zasilanie:** plan bez usypiania przy zasilaniu sieciowym. Godziny aktywne Windows Update ustawiasz tak, żeby restart nie wypadał przed zmianą. Opcjonalnie w BIOS włączasz automatyczny start po zaniku prądu.
+- **Kopia zapasowa** co noc na drugi dysk albo jako zaszyfrowane archiwum w folderze OneDrive/Google Drive, z comiesięcznym testem przywracania.
+- **Okno desktop** (etap 7): Tauri korzysta z WebView2, który jest wbudowany w Windows 11.
+- **Kompatybilność:** każda zmiana jest testowana automatycznie także na Windows (GitHub Actions). Python na Windows nie ma wbudowanej bazy stref czasowych, dlatego asystent instaluje pakiet `tzdata`.
+
+### 2.1a. Instalacja i aktualizacje
+- **Instalacja:** jeden skrypt PowerShell `install.ps1` (etap 0). Instaluje Pythona (przez `uv`), zależności, usługę Windows, regułę zapory i skrót do panelu. Node.js jest potrzebny tylko do zbudowania panelu, nie do jego działania.
+- **Aktualizacja:** `update.ps1`, a od etapu 8 przycisk „Aktualizuj” w panelu. Przed migracją bazy robi kopię zapasową i w razie błędu wraca do poprzedniej wersji.
 
 ### 2.2. Gdy komputer jest wyłączony
 
@@ -93,8 +103,8 @@ Wersja 2 z 12.10.2026, po Twoich decyzjach. Powiązane dokumenty: [ocena researc
 |---|---|---|
 | **Gmail, Google Calendar, Google Tasks** | oficjalne API, logowanie Google (OAuth) | aplikacja w trybie produkcyjnym, żeby dostęp nie wygasał co 7 dni |
 | **Outlook / Microsoft 365** (poczta, kalendarz, To Do) | Microsoft Graph, logowanie Microsoft | konto prywatne działa od ręki; konto firmowe może wymagać zgody administratora firmy |
-| **Proton Mail** | **Proton Mail Bridge** na tym samym komputerze (lokalny IMAP/SMTP) | Bridge wymaga **płatnego planu Proton**; na darmowym asystent nie ma dostępu do tej poczty |
-| **Proton Calendar** | link udostępniania kalendarza (tylko odczyt) | Proton nie ma API kalendarza; działanie linku sprawdzimy w etapie 2 |
+| **Proton Mail** | na darmowym planie: **ręczne przekazanie** wybranych maili (§4.1); na płatnym: **Proton Mail Bridge** na tym samym komputerze | darmowy plan nie ma Bridge (IMAP) ani automatycznego przekierowania |
+| **Proton Calendar** | na płatnym: link udostępniania (tylko odczyt) | udostępnianie linkiem to funkcja płatna; Proton nie ma API kalendarza |
 | **Inne poczty** | IMAP/SMTP | większość dostawców |
 | **Inne kalendarze** | CalDAV (iCloud, Fastmail, Nextcloud…) albo subskrypcja linku `.ics` | |
 | **Później** | Todoist, Notion, Telegram (rozmowa z asystentem z telefonu) i inne | każdy jako kolejna wtyczka |
@@ -107,6 +117,18 @@ Wersja 2 z 12.10.2026, po Twoich decyzjach. Powiązane dokumenty: [ocena researc
 5. Możesz wstrzymać konto albo je usunąć razem z danymi.
 
 Odpowiedź zawsze wychodzi z konta, na które przyszedł mail.
+
+### 4.1. Proton na darmowym planie
+
+Na darmowym planie Proton nie daje asystentowi żadnej automatycznej drogi do poczty ani kalendarza: nie ma Bridge (IMAP), automatycznego przekierowania ani udostępniania kalendarza linkiem. Opcje:
+
+| Opcja | Jak działa | Koszt | Ocena |
+|---|---|---|---|
+| **A. Zostajesz na darmowym** | ważne maile z Protona przekazujesz ręcznie („Przekaż”) na swój adres Gmail z dopiskiem `+asystent` (np. `ty+asystent@gmail.com`). Asystent rozpozna je jako „z Protona” i potraktuje jak zwykłą pocztę. Kalendarza Protona nie podłączamy, a głównym kalendarzem jest Google. | 0 | **rekomendacja, jeśli Proton to poczta poboczna** |
+| **B. Proton Mail Plus** | Bridge na Twoim komputerze → konektor IMAP; do tego automatyczne przekierowanie i link do kalendarza | ok. 4–5 USD/mies. (sprawdź aktualną cenę na stronie Protona) | **rekomendacja, jeśli Proton to Twoja główna poczta** |
+| C. Nieoficjalne biblioteki do API Protona | logowanie Twoim hasłem przez nieoficjalny kod | 0 | **odradzam**: ryzyko blokady konta, przestaje działać po zmianach u Protona, hasło w obcym kodzie |
+
+Konektor IMAP i tak powstaje w etapie 5 (dla innych poczt), więc przejście z A na B później to tylko dodanie konta na ekranie „Konta”, bez zmian w kodzie.
 
 **Technicznie:** każdy konektor spełnia ten sam kontrakt (pobierz zmiany, pobierz zasób, wykonaj zatwierdzone działanie) i ma własny stan synchronizacji (`syncToken`, `deltaLink`, `historyId`, IMAP UID). Dodanie nowego dostawcy nie zmienia modułów poczty ani kalendarza.
 
@@ -161,12 +183,12 @@ Każdy etap kończy się PR-em: testy, zrzuty ekranu, opis. Ty oglądasz efekt i
 
 | Etap | Zakres | Gotowe, gdy |
 |---|---|---|
-| **0. Fundament** | szkielet backendu i panelu jak na mockupie (dane demo), zegar, pogoda Newark, statusy z `/health`, logowanie, PL/EN, uruchamianie z systemem na Twoim komputerze, dostęp z telefonu (Tailscale + PWA), CI | panel na komputerze i telefonie wygląda jak mockup, a asystent sam wstaje po restarcie komputera |
+| **0. Fundament** | szkielet backendu i panelu jak na mockupie (dane demo), zegar, pogoda Newark, statusy z `/health`, logowanie (hasło + passkey), PL/EN, `install.ps1` i usługa Windows, dostęp z telefonu (Tailscale + PWA), CI na Windows i Linux | panel na komputerze i telefonie wygląda jak mockup, a asystent sam wstaje po restarcie komputera |
 | **1. Grafik** | wszystkie ekrany z §5, alarmy (ntfy z wyprzedzeniem), statystyki, wynagrodzenie, raporty, święta UK, udostępnianie, kopia offline na telefonie, backup, grafik w 5 miejscach panelu | cała lista ze [spec §2.1](spec-shift-planner.md) ma ✅, a Twój grafik jest wpisany przez Ciebie i zgadza się z tym z pracy |
-| **2. Konta i kalendarze** | system konektorów, ekran „Konta”, Google Calendar, Outlook Calendar, Proton Calendar (link), CalDAV/ICS; wspólny kalendarz; zapis grafiku do Google (przypomnienia na telefon); karty Agenda i Next Meeting; kolizje | wydarzenie z dowolnego konta pojawia się na panelu w ciągu minuty, a kolizja ze zmianą jest oznaczona |
+| **2. Konta i kalendarze** | system konektorów, ekran „Konta”, Google Calendar, Outlook Calendar, CalDAV/ICS (Proton Calendar tylko przy planie płatnym); wspólny kalendarz; zapis grafiku do Google (przypomnienia na telefon); karty Agenda i Next Meeting; kolizje | wydarzenie z dowolnego konta pojawia się na panelu w ciągu minuty, a kolizja ze zmianą jest oznaczona |
 | **3. Zadania i planer** | zadania i projekty, import z Google Tasks / Microsoft To Do, silnik dostępności, Smart Planning z „Apply” | planer nigdy nie proponuje czasu na zmianie ani w oknie snu, a każda propozycja ma uzasadnienie |
 | **4. Asystent AI** | czat, polecenia → podgląd → zatwierdzenie, briefing względem zmiany, pełne powiadomienia, uprawnienia (§6), dziennik, licznik kosztów, grafik czatem i ze zdjęcia | „od listopada 3 na 3” daje poprawny podgląd i grafik po zatwierdzeniu; w oknie snu nie przychodzi nic niekrytycznego |
-| **5. Poczta i zobowiązania** | Gmail, Outlook, Proton (Bridge), IMAP; jedna skrzynka; klasyfikacja; zobowiązania i follow-upy; szkice → zatwierdzenie → wysyłka; testy prompt injection | prośba z maila ląduje w „Czekam na” albo „Moje zobowiązania” z cytatem, a żaden mail nie wychodzi bez zgody |
+| **5. Poczta i zobowiązania** | Gmail, Outlook, IMAP (+ Proton: ręczne przekazywanie albo Bridge przy planie płatnym); jedna skrzynka; klasyfikacja; zobowiązania i follow-upy; szkice → zatwierdzenie → wysyłka; testy prompt injection | prośba z maila ląduje w „Czekam na” albo „Moje zobowiązania” z cytatem, a żaden mail nie wychodzi bez zgody |
 | **6. Spotkania, kontakty, dokumenty** | karta spotkania z zakładkami, notatki, zadania po spotkaniu, scalone kontakty, załączniki i wyszukiwanie | „co obiecałem Jamesowi?” zwraca zobowiązania z różnych kont ze źródłami |
 | **7. Głos, pamięć, okno desktop** | mikrofon PL/EN, pamięć z edycją, Tauri (okno bez ramki, zasobnik, autostart) | rozmowa głosowa obsługuje „drugi termin” w kontekście, a każdy zapamiętany fakt da się zobaczyć i usunąć |
 | **8. Utwardzenie i AEGIS** | test przywracania z backupu, przegląd bezpieczeństwa, strumień zdarzeń i dokumentacja integracji | odtworzenie z backupu nie dubluje żadnego działania; masz instrukcję podłączenia AEGIS |
@@ -207,9 +229,10 @@ Każdy z 24 silników z researchu (R2) ma miejsce w planie. Niektóre na start w
 
 | Ryzyko | Jak je ograniczam |
 |---|---|
+| Restart po aktualizacji Windows | usługa wstaje sama, godziny aktywne Windows Update, alarmy zaplanowane w ntfy z wyprzedzeniem |
 | Komputer wyłączony lub uśpiony | 3 zabezpieczenia alarmów, kopia grafiku offline w telefonie, nadrabianie synchronizacji (§2.2) |
 | Wygasłe logowanie do konta | status konta na panelu, powiadomienie „zaloguj ponownie”, tryb produkcyjny Google |
-| Proton na darmowym planie | bez Bridge asystent nie widzi tej poczty; trzeba to sprawdzić przed etapem 5 |
+| Proton na darmowym planie | asystent nie widzi tej poczty automatycznie; ręczne przekazywanie (A) albo Mail Plus (B), patrz §4.1 |
 | Konto firmowe Outlook blokuje aplikacje zewnętrzne | prośba do administratora, a jako alternatywa IMAP albo link `.ics` kalendarza |
 | Koszt AI | filtry bez AI, cache, Batch API, licznik i limit, wybór modelu |
 | Awaria dysku | nocny backup poza dyskiem systemowym + test przywracania |

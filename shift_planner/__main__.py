@@ -13,6 +13,7 @@ import re
 import sys
 from datetime import date, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfoNotFoundError
 
 from .ics import to_ics
 from .models import Override, OverrideMode, Roster, ShiftType
@@ -87,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
         pattern = resolve(args.pattern)
         roster = Roster("grafik", pattern, tuple(args.shift) + LEAVE_TYPES, args.anchor, args.tz, valid_from=min(start, args.anchor))
         shifts = expand([roster], start, end, args.swap + args.extra)
+    except ZoneInfoNotFoundError:
+        print(f"Błąd: nieznana strefa czasowa {args.tz!r}. Na Windows zainstaluj bazę stref: py -m pip install tzdata", file=sys.stderr)
+        return 2
     except ValueError as error:
         print(f"Błąd: {error}", file=sys.stderr)
         return 2

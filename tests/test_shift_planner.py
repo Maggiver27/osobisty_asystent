@@ -217,6 +217,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("nieznany kod zmiany 'N'", err.getvalue())
 
+    def test_unknown_timezone_is_reported_with_hint(self):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = main(["--pattern", "4na4", "--anchor", "2026-10-14", "--shift", "D=06:00-18:00", "--tz", "Nie/Istnieje"])
+        self.assertEqual(code, 2)
+        self.assertIn("pip install tzdata", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

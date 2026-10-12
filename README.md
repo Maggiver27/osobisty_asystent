@@ -10,7 +10,16 @@ Osobisty asystent: kalendarz, grafik zmianowy, zadania, poczta, spotkania.
 
 ## Grafik zmianowy (`shift_planner/`)
 
-Wymaga Pythona 3.11+ i nie ma zależności zewnętrznych.
+Wymaga Pythona 3.11+. Na Windows potrzebna jest baza stref czasowych (`tzdata`), którą instaluje pierwsza komenda poniżej.
+
+**Windows 11 (PowerShell):**
+
+```powershell
+py -m pip install -e .
+py -m shift_planner --pattern 4na4-dn --anchor 2026-10-14 --shift D=06:00-18:00/30 --shift N=18:00-06:00/30 --to 2027-01-31 --ics grafik.ics
+```
+
+**Linux / macOS:**
 
 ```bash
 # gotowe wzorce
