@@ -15,6 +15,7 @@ import { useDashboard } from "../lib/queries";
 import { ShiftStatus } from "../components/ShiftChip";
 import { addDays } from "../lib/days";
 import { dayKey } from "../lib/format";
+import { useView } from "../lib/calendar";
 import { useCalendars, useSchedule } from "../lib/shifts";
 import type { AgendaItem, CardId, Dashboard, Settings } from "../lib/types";
 import { useNow } from "../lib/useNow";
@@ -33,12 +34,22 @@ function useTodayShifts(now: Date, tz: string): AgendaItem[] {
     .map((s) => ({ start: new Date(s.start!).toISOString(), end: new Date(s.end!).toISOString(), title: `${s.icon ? `${s.icon} ` : ""}${s.name}`, subtitle: names.get(s.calendar_id) ?? "", color: s.color }));
 }
 
+/** Dzisiejsze wydarzenia z kalendarza (z godzinami) do „Dzisiejszego planu”. */
+function useTodayEvents(now: Date, tz: string): AgendaItem[] {
+  const today = dayKey(now, tz);
+  const view = useView(today, addDays(today, 1));
+  return (view.data?.events ?? [])
+    .filter((o) => !o.all_day)
+    .map((o) => ({ start: new Date(o.start).toISOString(), end: new Date(o.end).toISOString(), title: o.summary, subtitle: o.location, color: o.color, video: /meet\.google|zoom\.us|teams\.microsoft/.test(o.url + o.description) ? o.url : undefined }));
+}
+
 export function DashboardPage({ settings }: { settings: Settings }) {
   const t = useT();
   const dashboard = useDashboard();
   const now = useNow(30_000);
   const tz = settings["location.timezone"];
   const shiftsToday = useTodayShifts(now, tz);
+  const calendarToday = useTodayEvents(now, tz);
 
   if (dashboard.isPending) return <Loading />;
   if (dashboard.isError) return <ErrorBox onRetry={() => dashboard.refetch()} />;
@@ -46,7 +57,10 @@ export function DashboardPage({ settings }: { settings: Settings }) {
 
   const render: Record<CardId, (d: Dashboard) => React.ReactNode> = {
     briefing: (d) => <BriefingCard data={d.briefing} name={settings["profile.name"]} now={now} tz={tz} shift={<ShiftStatus className="mt-2 text-[13.5px]" tz={tz} now={now} />} />,
-    agenda: (d) => <AgendaCard items={[...shiftsToday, ...d.agenda].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))} now={now} tz={tz} />,
+    agenda: (d) => (
+      // Prawdziwe wydarzenia i zmiany; przykładowe pozycje tylko, dopóki nie masz nic swojego.
+      <AgendaCard items={(calendarToday.length || shiftsToday.length ? [...shiftsToday, ...calendarToday] : d.agenda).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))} now={now} tz={tz} />
+    ),
     tasks: (d) => <TasksCard tasks={d.tasks} now={now} tz={tz} />,
     inbox: (d) => <InboxCard inbox={d.inbox} now={now} tz={tz} />,
     next_meeting: (d) => <NextMeetingCard meeting={d.next_meeting} now={now} tz={tz} />,

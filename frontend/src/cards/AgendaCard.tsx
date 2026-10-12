@@ -1,4 +1,5 @@
 import { CalendarClock, EllipsisVertical, Plus, Video } from "lucide-react";
+import { useNavigate } from "react-router";
 
 import { Card, LinkAction } from "../components/Card";
 import { formatTime } from "../lib/format";
@@ -16,6 +17,7 @@ export const BAR: Record<string, string> = {
 export function AgendaCard({ items, now, tz }: { items: AgendaItem[]; now: Date; tz: string }) {
   const t = useT();
   const lang = useLang();
+  const navigate = useNavigate();
   return (
     <Card
       title={t("agenda.title")}
@@ -23,8 +25,8 @@ export function AgendaCard({ items, now, tz }: { items: AgendaItem[]; now: Date;
       testId="card-agenda"
       actions={
         <div className="flex items-center gap-2">
-          <LinkAction label={t("agenda.calendar")} />
-          <button type="button" className="icon-btn" aria-label={t("common.add")}>
+          <LinkAction label={t("agenda.calendar")} onClick={() => navigate("/kalendarz")} />
+          <button type="button" className="icon-btn" aria-label={t("common.add")} onClick={() => navigate("/kalendarz")}>
             <Plus className="h-4 w-4" />
           </button>
         </div>

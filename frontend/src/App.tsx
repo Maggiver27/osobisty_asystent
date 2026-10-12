@@ -10,6 +10,8 @@ import { Wallpaper } from "./components/Wallpaper";
 import { api, UNAUTHORIZED_EVENT } from "./lib/api";
 import { LangProvider } from "./lib/i18n";
 import { useAuthStatus, useSettings } from "./lib/queries";
+import { CalendarPage } from "./pages/calendar/CalendarPage";
+import { CalendarSettings } from "./pages/calendar/CalendarSettings";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePage } from "./pages/ModulePage";
@@ -75,7 +77,8 @@ function AuthenticatedApp() {
                 <Route index element={<DashboardPage settings={s} />} />
                 <Route path="ustawienia" element={<SettingsPage settings={s} onLogout={logout} />} />
                 <Route path="grafik" element={<ShiftsPage tz={s["location.timezone"]} />} />
-                <Route path="kalendarz" element={<ModulePage title="nav.calendar" stage="etap 2" description="Własny kalendarz: wszystkie widoki, cykliczność, przypomnienia, kalendarz w telefonie (CalDAV), potem Google i Outlook." />} />
+                <Route path="kalendarz" element={<CalendarPage settings={s} />} />
+                <Route path="kalendarz/ustawienia" element={<CalendarSettings settings={s} />} />
                 <Route path="zadania" element={<ModulePage title="nav.tasks" stage="etap 4" description="Zadania i projekty: widoki, Gantt, automatyzacje, zadania w telefonie, import z Todoist." />} />
                 <Route path="poczta" element={<ModulePage title="nav.mail" stage="etap 6" description="Jedna skrzynka dla Gmail, Outlook i innych kont; klasyfikacja, szkice i wysyłka po zatwierdzeniu." />} />
                 <Route path="zobowiazania" element={<ModulePage title="nav.commitments" stage="etap 6" description="Moje zobowiązania, czekam na i follow-upy z cytatami źródeł." />} />

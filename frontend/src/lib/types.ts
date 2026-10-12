@@ -17,6 +17,14 @@ export type Settings = {
   "notify.tomorrow_time": string;
   "notify.tomorrow_off_days": boolean;
   "notify.note_reminders": boolean;
+  "notify.event_reminders": boolean;
+  "calendar.week_start": "monday" | "sunday";
+  "calendar.default_view": "day" | "3days" | "week" | "workweek" | "month" | "year" | "agenda";
+  "calendar.second_timezone": string;
+  "calendar.sleep_after_night": string;
+  "calendar.show_shifts": boolean;
+  "calendar.holidays": ("england-and-wales" | "poland")[];
+  "calendar.week_numbers": boolean;
   "backup.keep": number;
   "backup.copy_to": string;
 };
