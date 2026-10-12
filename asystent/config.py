@@ -30,6 +30,7 @@ class Config:
     session_days: int = 30
     weather_url: str = "https://api.open-meteo.com/v1/forecast"
     ollama_url: str = "http://127.0.0.1:11434"
+    background_jobs: bool = True  # powiadomienia i odświeżanie świąt; testy wyłączają
 
     @property
     def db_path(self) -> Path:
@@ -49,4 +50,5 @@ class Config:
             port=int(env.get("ASYSTENT_PORT", defaults.port)),
             frontend_dist=Path(env["ASYSTENT_FRONTEND_DIST"]) if env.get("ASYSTENT_FRONTEND_DIST") else defaults.frontend_dist,
             ollama_url=env.get("ASYSTENT_OLLAMA_URL", defaults.ollama_url),
+            background_jobs=env.get("ASYSTENT_BACKGROUND_JOBS", "1") != "0",
         )

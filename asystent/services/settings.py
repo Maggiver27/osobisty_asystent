@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -51,6 +52,31 @@ def _number(low: float, high: float) -> Callable[[object], float]:
     return check
 
 
+def _flag(value: object) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError("oczekiwano tak/nie")
+    return value
+
+
+def _clock(value: object) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
+        raise ValueError("oczekiwano godziny GG:MM")
+    return value
+
+
+def _url(value: object) -> str:
+    if not isinstance(value, str) or len(value) > 200 or not re.fullmatch(r"https?://[^\s/]+(/[^\s]*)?", value.strip()):
+        raise ValueError("oczekiwano adresu http(s)://…")
+    return value.strip().rstrip("/")
+
+
+def _ntfy_topic(value: object) -> str:
+    # Pusty temat = powiadomienia wyłączone. Temat w ntfy działa jak hasło, więc warto, by był długi i losowy.
+    if not isinstance(value, str) or not re.fullmatch(r"[-_A-Za-z0-9]{0,64}", value.strip()):
+        raise ValueError("temat ntfy: litery, cyfry, „-” i „_”, do 64 znaków")
+    return value.strip()
+
+
 def _timezone(value: object) -> str:
     try:
         ZoneInfo(str(value))
@@ -78,6 +104,10 @@ def _cards(value: object) -> list[dict]:
 class SettingDef:
     default: object
     validate: Callable[[object], object]
+    secret: bool = False  # nie wraca do przeglądarki ani do historii w jawnej postaci
+
+
+SECRET_MASK = "••••••••"
 
 
 DEFINITIONS: dict[str, SettingDef] = {
@@ -91,6 +121,14 @@ DEFINITIONS: dict[str, SettingDef] = {
     "location.timezone": SettingDef("Europe/London", _timezone),
     "ai.mode": SettingDef("local", _choice("local", "hybrid", "cloud")),
     "dashboard.cards": SettingDef([{"id": card, "visible": True} for card in DASHBOARD_CARDS], _cards),
+    "notify.ntfy_server": SettingDef("https://ntfy.sh", _url),
+    "notify.ntfy_topic": SettingDef("", _ntfy_topic),
+    "notify.ntfy_token": SettingDef("", _text(200), secret=True),
+    "notify.shift_alarms": SettingDef(True, _flag),
+    "notify.tomorrow": SettingDef(True, _flag),
+    "notify.tomorrow_time": SettingDef("20:00", _clock),
+    "notify.tomorrow_off_days": SettingDef(False, _flag),
+    "notify.note_reminders": SettingDef(True, _flag),
 }
 
 
@@ -98,9 +136,18 @@ class SettingsError(ValueError):
     pass
 
 
+def masked(key: str, value: object) -> object:
+    """Wartość do pokazania w panelu: sekrety tylko jako „ustawione / puste”."""
+    definition = DEFINITIONS.get(key)
+    if definition is not None and definition.secret and value:
+        return SECRET_MASK
+    return value
+
+
 def get_all(db: Session) -> dict[str, object]:
+    """Wszystkie ustawienia do pokazania w panelu (sekrety zamaskowane)."""
     stored = {row.key: row.value for row in db.scalars(select(Setting))}
-    return {key: stored.get(key, definition.default) for key, definition in DEFINITIONS.items()}
+    return {key: masked(key, stored.get(key, definition.default)) for key, definition in DEFINITIONS.items()}
 
 
 def get(db: Session, key: str) -> object:
@@ -115,6 +162,8 @@ def update(db: Session, changes: dict[str, object], source: str = "user") -> lis
         definition = DEFINITIONS.get(key)
         if definition is None:
             raise SettingsError(f"{key}: nieznane ustawienie")
+        if definition.secret and value == SECRET_MASK:
+            continue  # panel odesłał maskę: sekret bez zmian
         try:
             normalized[key] = definition.validate(value)
         except ValueError as error:

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from asystent.app import create_app
 from asystent.config import Config
+from asystent.services.notify import Notifier
 from asystent.services.weather import WeatherService
 
 PASSWORD = "bardzo-tajne-haslo"
@@ -41,19 +42,47 @@ def fake_weather():
     return FakeWeather()
 
 
+class FakeNtfy:
+    """Podstawiony serwer ntfy: zapisuje żądania; status/offline symulują awarie."""
+
+    def __init__(self):
+        self.requests: list[dict] = []
+        self.status = 200
+        self.offline = False
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.offline:
+            raise httpx.ConnectError("brak sieci", request=request)
+        body = json.loads(request.content) if request.content else None
+        self.requests.append({"method": request.method, "url": str(request.url), "json": body, "auth": request.headers.get("authorization")})
+        if self.status >= 400:
+            return httpx.Response(self.status, text="błąd serwera")
+        return httpx.Response(200, json={"id": f"m{len(self.requests)}", "event": "message"})
+
+    def take(self) -> list[dict]:
+        taken, self.requests = self.requests, []
+        return taken
+
+
+@pytest.fixture
+def fake_ntfy():
+    return FakeNtfy()
+
+
 @pytest.fixture
 def config(tmp_path):
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text("<!doctype html><title>Asystent</title>", encoding="utf-8")
     (dist / "app.js").write_text("console.log(1)", encoding="utf-8")
-    return Config(data_dir=tmp_path / "data", frontend_dist=dist, ollama_url="http://127.0.0.1:9")
+    return Config(data_dir=tmp_path / "data", frontend_dist=dist, ollama_url="http://127.0.0.1:9", background_jobs=False)
 
 
 @pytest.fixture
-def client(config, fake_weather):
+def client(config, fake_weather, fake_ntfy):
     weather = WeatherService(config.weather_url, transport=httpx.MockTransport(fake_weather.handler))
-    with TestClient(create_app(config, weather=weather), headers={"X-Asystent": "1"}) as test_client:
+    notifier = Notifier(transport=httpx.MockTransport(fake_ntfy.handler))
+    with TestClient(create_app(config, weather=weather, notifier=notifier), headers={"X-Asystent": "1"}) as test_client:
         yield test_client
 
 

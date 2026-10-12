@@ -16,8 +16,8 @@ def _change(change: SettingChange) -> dict:
     return {
         "id": change.id,
         "key": change.key,
-        "old_value": change.old_value,
-        "new_value": change.new_value,
+        "old_value": settings.masked(change.key, change.old_value),
+        "new_value": settings.masked(change.key, change.new_value),
         "source": change.source,
         "reverts_id": change.reverts_id,
         "changed_at": change.changed_at.isoformat(),
