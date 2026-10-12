@@ -96,6 +96,26 @@ def _folder(value: object) -> str:
     return value
 
 
+def _optional_timezone(value: object) -> str:
+    return "" if value in ("", None) else _timezone(value)
+
+
+def _window(value: object) -> str:
+    # Okno snu po nocce, np. „08:00-15:00”; pusty = wyłączone.
+    if value in ("", None):
+        return ""
+    if not isinstance(value, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d", value):
+        raise ValueError("oczekiwano okna GG:MM-GG:MM")
+    return value
+
+
+def _regions(value: object) -> list[str]:
+    allowed = ("england-and-wales", "poland")
+    if not isinstance(value, list) or any(v not in allowed for v in value):
+        raise ValueError(f"dozwolone regiony świąt: {', '.join(allowed)}")
+    return sorted(set(value))
+
+
 def _timezone(value: object) -> str:
     try:
         ZoneInfo(str(value))
@@ -148,6 +168,14 @@ DEFINITIONS: dict[str, SettingDef] = {
     "notify.tomorrow_time": SettingDef("20:00", _clock),
     "notify.tomorrow_off_days": SettingDef(False, _flag),
     "notify.note_reminders": SettingDef(True, _flag),
+    "notify.event_reminders": SettingDef(True, _flag),
+    "calendar.week_start": SettingDef("monday", _choice("monday", "sunday")),
+    "calendar.default_view": SettingDef("week", _choice("day", "3days", "week", "workweek", "month", "year", "agenda")),
+    "calendar.second_timezone": SettingDef("", _optional_timezone),
+    "calendar.sleep_after_night": SettingDef("08:00-15:00", _window),
+    "calendar.show_shifts": SettingDef(True, _flag),
+    "calendar.holidays": SettingDef(["england-and-wales"], _regions),
+    "calendar.week_numbers": SettingDef(False, _flag),
     "backup.keep": SettingDef(14, _integer(1, 365)),
     "backup.copy_to": SettingDef("", _folder),
 }

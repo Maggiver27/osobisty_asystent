@@ -26,7 +26,7 @@ from shift_planner import Kind
 from shift_planner.rotation import localize
 
 from ..models import DayNote, ScheduledNotification, utcnow
-from . import settings, shifts
+from . import events, settings, shifts
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +50,8 @@ TEXTS = {
         "note_title": "Przypomnienie: {day}",
         "test_title": "Osobisty asystent",
         "test_body": "Powiadomienia działają.",
+        "event": "{lead}: {summary}",
+        "event_all_day": "{lead}: {summary} (cały dzień)",
     },
     "en": {
         "alarm": "{lead}: {name} {hours}",
@@ -64,6 +66,8 @@ TEXTS = {
         "note_title": "Reminder: {day}",
         "test_title": "Personal assistant",
         "test_body": "Notifications work.",
+        "event": "{lead}: {summary}",
+        "event_all_day": "{lead}: {summary} (all day)",
     },
 }
 
@@ -82,6 +86,7 @@ class NotifyConfig:
     tomorrow_time: time
     tomorrow_off_days: bool
     note_reminders: bool
+    event_reminders: bool
     timezone: str
     language: str
 
@@ -102,6 +107,7 @@ class NotifyConfig:
             tomorrow_time=time(hour, minute),
             tomorrow_off_days=bool(get("notify.tomorrow_off_days")),
             note_reminders=bool(get("notify.note_reminders")),
+            event_reminders=bool(get("notify.event_reminders")),
             timezone=str(get("location.timezone")),
             language=str(get("ui.language")),
         )
@@ -209,6 +215,35 @@ def plan(db: Session, cfg: NotifyConfig, holidays, now: datetime) -> list[Planne
                         )
                     )
             day += timedelta(days=1)
+
+    if cfg.event_reminders:
+        # Przypomnienia z wydarzeń kalendarza (do 4 tygodni wcześniej), planowane tak samo jak alarmy zmian.
+        for occ in events.occurrences(db, now, horizon + timedelta(days=28)):
+            event = occ.event
+            if not event.reminders or event.status == "cancelled":
+                continue
+            start = occ.start if isinstance(occ.start, datetime) else localize(occ.start, time(0, 0), home)
+            if start <= now:
+                continue
+            for minutes in sorted({r["minutes"] for r in event.reminders}):
+                fire = start - timedelta(minutes=minutes)
+                if fire > horizon:
+                    continue
+                lead = _lead(minutes, t)
+                title = t["event_all_day" if event.all_day else "event"].format(lead=lead, summary=event.summary)
+                when = start.astimezone(home).strftime("%d.%m %H:%M") if not event.all_day else start.astimezone(home).strftime("%d.%m")
+                result.append(
+                    Planned(
+                        key=f"event:{event.id}:{occ.recurrence_id}:{minutes}",
+                        kind="event",
+                        fire_at=fire,
+                        deadline=start,
+                        title=title[:190],
+                        body=" · ".join(x for x in (when, event.location) if x),
+                        tags=("calendar",),
+                        priority=4,
+                    )
+                )
 
     if cfg.note_reminders:
         notes = db.scalars(select(DayNote).where(DayNote.day >= first, DayNote.day <= last, DayNote.reminder_time.is_not(None)))
