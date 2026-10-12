@@ -16,6 +16,9 @@ Etap: **7**.
 | DOK-08 | Wersje | historia zmian notatek z „Cofnij” |
 | DOK-09 | Szablony notatek | np. notatka ze spotkania, lista przed urlopem |
 | DOK-10 | Eksport | Markdown, PDF |
+| DOK-11 | Tworzenie dokumentów | nowy dokument z szablonu albo ze szkicu AI (pismo, CV, wniosek, lista); zapis jako DOCX, PDF albo Markdown |
+| DOK-12 | Edycja | notatki i dokumenty Markdown edytujesz w panelu; pliki Office otwierasz w swoim programie, a asystent pilnuje wersji i miejsca zapisu |
+| DOK-13 | Porządkowanie plików | propozycje folderów, nazw i tagów dla nowych plików (np. z poczty), wykonywane po zatwierdzeniu |
 
 ## Co ustawiasz sam
 Które foldery na komputerze asystent indeksuje, co wyklucza, tagi, szablony.

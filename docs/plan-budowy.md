@@ -1,7 +1,8 @@
 # Plan budowy osobistego asystenta: całość
 
-Wersja 3.2 z 12.10.2026. Dokumenty powiązane:
-- **[opis wszystkich funkcji](funkcje/README.md)**: ok. 360 funkcji w 18 modułach,
+Wersja 3.3 z 12.10.2026. Dokumenty powiązane:
+- **[opis wszystkich funkcji](funkcje/README.md)**: ok. 450 funkcji w 26 modułach,
+- **[Twoje 40 punktów i gdzie są w planie](funkcje/40-punktow.md)**,
 - [specyfikacja grafiku](spec-shift-planner.md),
 - [ocena researchu](ocena-researchu.md),
 - [sprzęt: profil i zalecenia 24/7](sprzet.md),
@@ -133,6 +134,12 @@ Każdy etap kończy się PR-em: testy, zrzuty ekranu, opis. Ty oglądasz efekt i
 | **7. Spotkania, kontakty, notatki** | przygotowanie i ustalenia spotkań, transkrypcje z Zoom/Meet albo lokalnie za zgodą, scalone kontakty (CardDAV), notatki, dokumenty, OCR, wyszukiwanie po wszystkim | „co obiecałem Jamesowi?” zwraca odpowiedź ze źródłami z różnych kont |
 | **8. Głos, pamięć, okno desktop** | mikrofon PL/EN lokalnie, pamięć z edycją, okno Tauri bez ramki jak na mockupie, zasobnik | rozmowa głosowa obsługuje kontekst; każdy zapamiętany fakt da się zobaczyć i usunąć |
 | **9. Utwardzenie i dodatki** | przegląd bezpieczeństwa, test przywracania, przycisk „Aktualizuj”, strumień zdarzeń i dokumentacja dla AEGIS, opcjonalna strona rezerwacji (jak Calendly) | odtworzenie z kopii nie dubluje działań; masz instrukcję podłączenia AEGIS |
+| **10. Agenci, research, automatyzacje** | wyszukiwanie w internecie (lokalny SearXNG), research z cytatami, wyspecjalizowani agenci z własnymi uprawnieniami, kolejka zadań agentów, automatyzacje „gdy… to…”, pomoc w decyzjach i „co jeśli” ([AGT](funkcje/25-agenci-research-automatyzacje.md)) | research kończy się raportem ze źródłami; żaden agent nie wykona działania zewnętrznego bez uprawnienia |
+| **11. Wiadomości i telefon** | Telegram (bot i konto), aplikacja towarzysząca na Androida (SMS, powiadomienia komunikatorów, sen z Health Connect, lokalizacja na życzenie), jedna skrzynka wiadomości ([WIA](funkcje/19-wiadomosci.md)) | prośba z Telegrama/SMS ląduje w zobowiązaniach, odpowiedź wychodzi po zatwierdzeniu |
+| **12. Finanse** | import wyciągów, kategorie, budżet, rachunki i subskrypcje z przypomnieniami, wypłata z grafiku vs przelew, prognoza salda, cele oszczędnościowe ([FIN](funkcje/20-finanse.md)) | wyciąg CSV daje skategoryzowane wydatki i wykryte subskrypcje |
+| **13. Zdrowie** | wizyty, leki z przypomnieniami dopasowanymi do zmian, sen i aktywność, rytm przy nockach ([ZDR](funkcje/21-zdrowie.md)) | lek „rano” przypomina się po przebudzeniu, także po nocce |
+| **14. Podróże** | rezerwacje z maili, plan podróży, dojazdy, dokumenty, pakowanie ([POD](funkcje/22-podroze.md)) | potwierdzenie lotu tworzy plan z poprawnymi strefami czasowymi |
+| **15. Dom, rodzina, zakupy** | konta domowników z ograniczonym dostępem, wspólne kalendarze, obowiązki z rotacją, listy, zamówienia, zwroty, gwarancje ([DOM](funkcje/24-dom-rodzina.md), [ZAK](funkcje/23-zakupy.md)) | partner widzi tylko to, co udostępnisz |
 
 Kolejność jest celowa:
 - etapy 0–2 dają panel, grafik i własny kalendarz bez żadnych kont ani AI;

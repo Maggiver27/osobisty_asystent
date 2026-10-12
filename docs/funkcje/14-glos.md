@@ -15,6 +15,7 @@ Etap: **8**.
 | GLO-07 | Briefing na głos | odczyt porannego briefingu |
 | GLO-08 | Słowo-klucz | opcjonalnie „Hej, asystent” na komputerze (później; domyślnie wyłączone) |
 | GLO-09 | Prywatność | nagrania nie są zapisywane (chyba że włączysz); tekst rozmowy trafia do historii z retencją, którą ustawiasz |
+| GLO-10 | Dyktowanie | notatki, treść maili i wiadomości, zadania: mówisz, a asystent zapisuje z interpunkcją i pokazuje do poprawy |
 
 ## Co ustawiasz sam
 Głos, tempo, skrót, słowo-klucz, retencję historii, co wolno potwierdzić głosem.
