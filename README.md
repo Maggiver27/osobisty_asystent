@@ -1,8 +1,8 @@
 # Osobisty asystent
 
-Prywatny asystent działający na Twoim komputerze w domu: grafik zmian (jak My Shift Planner, tylko z większą swobodą), a w kolejnych etapach własny kalendarz, zadania i projekty, poczta, spotkania, notatki i lokalne AI na Twojej Ollamie. Panel otwierasz na komputerze i w telefonie.
+Prywatny asystent działający na Twoim komputerze w domu: grafik zmian (jak My Shift Planner, tylko z większą swobodą) i własny kalendarz, a w kolejnych etapach zadania i projekty, poczta, spotkania, notatki i lokalne AI na Twojej Ollamie. Panel otwierasz na komputerze i w telefonie.
 
-**Stan:** etap 0 (podstawa: serwer, logowanie, panel jak na mockupie, instalator) i etap 1 (grafik zmian, powiadomienia na telefon, kopie zapasowe) są gotowe. Pełny plan opisuje [`docs/plan-budowy.md`](docs/plan-budowy.md).
+**Stan:** gotowe są etap 0 (podstawa: serwer, logowanie, panel jak na mockupie, instalator), etap 1 (grafik zmian, powiadomienia na telefon, kopie zapasowe) i etap 2 (własny kalendarz, także w natywnej aplikacji telefonu). Co dokładnie działa, a co jeszcze nie, pokazują kolumny „Status” w [`docs/funkcje/02-kalendarz.md`](docs/funkcje/02-kalendarz.md) i [`docs/funkcje/40-punktow.md`](docs/funkcje/40-punktow.md). Pełny plan opisuje [`docs/plan-budowy.md`](docs/plan-budowy.md).
 
 ## Instalacja (Windows 11)
 
@@ -30,6 +30,20 @@ Prywatny asystent działający na Twoim komputerze w domu: grafik zmian (jak My 
 
 Na pulpicie grafik widać w pasku górnym („Na zmianie: Dzień do 18:00”), w briefingu, w „Dzisiejszym planie” i w karcie „Grafik, 14 dni”.
 
+## Kalendarz
+
+**Kalendarz** w menu. Widoki: dzień, N dni (2–14), tydzień, tydzień roboczy, miesiąc, rok i agenda. Na komputerze działa przeciąganie i rozciąganie wydarzeń myszą. Na telefonie dotknięcie w siatce tworzy wydarzenie.
+
+- **Szybkie dodawanie**: pole nad kalendarzem albo **Ctrl+K** z dowolnego miejsca (na telefonie lupa w górnym pasku). Przykłady: „jutro 15 dentysta 30 min”, „co drugi wtorek 18 siłownia #zdrowie”, „od 24 do 31 grudnia urlop”, „tomorrow 3pm call @Teams”. Zanim coś zapiszesz, zobaczysz podgląd.
+- **Wydarzenie**: miejsce, link do spotkania (Meet / Zoom / Teams daje przycisk „Dołącz” na pulpicie), opis, kategoria, kolor, kilka przypomnień, uczestnicy, linki, bufor przed i po, odliczanie („Urlop za 10 dni” na pulpicie). Koniec może być w innej strefie czasowej (lot).
+- **Powtarzanie**: codziennie, co N tygodni w wybrane dni, „3. wtorek miesiąca”, „ostatni piątek”, co rok albo własna reguła. Dostępny jest też tryb **wg grafiku**, np. „w każdy wolny dzień” albo „pierwszy dzień po nockach”. Takie wydarzenie samo się przesuwa, gdy zmienisz grafik. Zmieniając wydarzenie z serii, wybierasz: tylko to, to i następne, albo wszystkie.
+- **Grafik i sen**: zmiany widać w siatce jako zablokowane pasy, a po nocce okno snu (ustawisz je w ustawieniach kalendarza). Wydarzenie, które na nie wchodzi, dostaje ⚠ kolizji.
+- **Skróty**: T dziś, ←/→ albo K/J, D/X/W/R/M/Y/A widoki, N nowe wydarzenie, / szukaj, S statystyki.
+- **Statystyki** (ikona wykresu): godziny według kategorii, kalendarza i dnia tygodnia z porównaniem do poprzedniego okresu, eksport CSV i „Drukuj / PDF”.
+- **Ustawienia kalendarza** (ikona suwaków): kalendarze (kolor, domyślne przypomnienia, widoczność w telefonie), import i eksport `.ics`, link tylko do odczytu („szczegóły” albo „tylko zajętość”), subskrypcje z internetu (szkoła, sport), kategorie, szablony, kosz (30 dni) i historia zmian z „Cofnij”.
+
+Przypomnienia z wydarzeń przychodzą na telefon przez ntfy (niżej), a w kalendarzu telefonu także jako zwykłe alarmy.
+
 ## Powiadomienia na telefon (ntfy)
 
 1. Zainstaluj darmową aplikację **ntfy** (Google Play, F-Droid albo App Store).
@@ -47,6 +61,15 @@ Temat działa jak hasło, dlatego używaj wylosowanego. Treść powiadomień (go
 3. W telefonie otwórz `https://<nazwa-komputera>.<twoja-sieć>.ts.net` i wybierz „Dodaj do ekranu głównego”. Panel działa wtedy jak aplikacja i pokazuje ostatnie dane także bez połączenia.
 
 Panel jest widoczny tylko dla Twoich urządzeń w sieci Tailscale, nie w całym internecie.
+
+**Kalendarz w aplikacji telefonu (CalDAV, w obie strony):** Twoje kalendarze z asystenta pojawią się w zwykłym kalendarzu telefonu i w jego widżetach. To, co dodasz w telefonie, trafi do asystenta.
+
+1. Panel → **Kalendarz → Ustawienia kalendarza → Kalendarz w telefonie** → wpisz nazwę telefonu → **Utwórz hasło aplikacji** (pokaże się tylko raz).
+2. **Android:** zainstaluj **DAVx⁵** → „Zaloguj się adresem URL i nazwą użytkownika” → adres `https://<nazwa-komputera>.<twoja-sieć>.ts.net/dav/`, użytkownik `asystent`, hasło aplikacji → zaznacz kalendarze.
+   **iPhone:** Ustawienia → Kalendarz → Konta → Dodaj konto → Inne → **Dodaj konto CalDAV** → serwer `<nazwa-komputera>.<twoja-sieć>.ts.net`, użytkownik `asystent`, hasło aplikacji.
+3. Telefon synchronizuje się, gdy ma połączenie z Tailscale. Bez połączenia pokazuje ostatni stan, a Twoje zmiany wyśle później.
+
+Każdy telefon ma osobne hasło aplikacji, które możesz w każdej chwili odwołać. W ustawieniach kalendarza wybierzesz też, które kalendarze mają być widoczne w telefonie.
 
 **Grafik w kalendarzu telefonu:** link subskrypcji `.ics` (Grafik → Ustawienia grafiku → Udostępnianie) działa w aplikacjach, które pobierają kalendarz z samego telefonu: w Kalendarzu iPhone'a (Dodaj subskrypcję) albo na Androidzie przez ICSx⁵. Do Google Calendar wgrasz na razie plik `.ics` („Pobierz plik .ics”). Serwery Google nie widzą Twojego komputera, więc subskrypcja z Google nie zadziała. Pełna synchronizacja z Google przyjdzie w etapie 3.
 

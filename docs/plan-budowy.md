@@ -122,6 +122,8 @@ Jakość lokalnego AI zależy od karty graficznej. Szczegóły i progi sprzętow
 
 Każdy etap kończy się PR-em: testy, zrzuty ekranu, opis. Ty oglądasz efekt i dopiero wtedy idziemy dalej.
 
+**Stan (12.10.2026):** etapy 0, 1 i 2 zbudowane. W etapie 2 część dodatków jest jeszcze częściowa (np. kopiuj/wklej wydarzeń, zaznaczanie kilku, oś czasu kalendarzy obok siebie, godziny pracy poza grafikiem); dokładną listę ma kolumna „Status” w [kalendarzu](funkcje/02-kalendarz.md). Następny jest etap 3 (Google, Outlook, import z My Shift Planner).
+
 | Etap | Zakres | Gotowe, gdy |
 |---|---|---|
 | **0. Fundament** | szkielet backendu i panelu (dane demo), zegar, pogoda, statusy, logowanie (hasło + passkey), ustawienia z historią, `install.ps1` + usługa Windows, Tailscale + PWA, API z `/docs` | panel na komputerze i telefonie wygląda jak mockup, a asystent sam wstaje po restarcie |
