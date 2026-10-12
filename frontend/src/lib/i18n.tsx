@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 import type { Lang } from "./format";
+import { aiEn, aiPl } from "./i18n-ai";
 import { calendarEn, calendarPl } from "./i18n-calendar";
 import { shiftsEn, shiftsPl } from "./i18n-shifts";
 import { tasksEn, tasksPl } from "./i18n-tasks";
@@ -9,6 +10,7 @@ const pl = {
   ...shiftsPl,
   ...calendarPl,
   ...tasksPl,
+  ...aiPl,
   "brand.subtitle": "Osobisty system AI",
   "hero.title": "Osobisty asystent",
   "hero.subtitle": "Planowanie, komunikacja i zobowiązania",
@@ -136,7 +138,7 @@ const pl = {
   "settings.ai.local": "Lokalnie (prywatnie, 0 zł)",
   "settings.ai.hybrid": "Hybryda (chmura tylko na Twoją zgodę)",
   "settings.ai.cloud": "Chmura",
-  "settings.ai.note": "AI zacznie działać w etapie 5. Do tego czasu ustawienie tylko zapamiętuje Twój wybór.",
+  "settings.ai.note": "Domyślnie wszystko działa lokalnie na Twojej Ollamie. Modele, uprawnienia i chmurę ustawisz w module Asystent.",
   "settings.dashboard": "Karty pulpitu",
   "settings.dashboard.note": "Włącz lub wyłącz karty i ustaw ich kolejność.",
   "settings.history": "Historia zmian",
@@ -169,6 +171,7 @@ const en: Record<Key, string> = {
   ...shiftsEn,
   ...calendarEn,
   ...tasksEn,
+  ...aiEn,
   "brand.subtitle": "Personal AI system",
   "hero.title": "Personal assistant",
   "hero.subtitle": "Executive planning, communication, and commitments",
@@ -296,7 +299,7 @@ const en: Record<Key, string> = {
   "settings.ai.local": "Local (private, free)",
   "settings.ai.hybrid": "Hybrid (cloud only with your consent)",
   "settings.ai.cloud": "Cloud",
-  "settings.ai.note": "AI starts working in stage 5. Until then this only stores your choice.",
+  "settings.ai.note": "By default everything runs locally on your Ollama. Models, permissions and cloud are set in the Assistant module.",
   "settings.dashboard": "Dashboard cards",
   "settings.dashboard.note": "Turn cards on or off and set their order.",
   "settings.history": "Change history",

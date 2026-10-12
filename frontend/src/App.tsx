@@ -11,6 +11,7 @@ import { Wallpaper } from "./components/Wallpaper";
 import { api, UNAUTHORIZED_EVENT } from "./lib/api";
 import { LangProvider } from "./lib/i18n";
 import { useAuthStatus, useSettings } from "./lib/queries";
+import { AssistantPage } from "./pages/assistant/AssistantPage";
 import { CalendarPage } from "./pages/calendar/CalendarPage";
 import { CalendarSettings } from "./pages/calendar/CalendarSettings";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -86,7 +87,7 @@ function AuthenticatedApp() {
                 <Route path="zobowiazania" element={<ModulePage title="nav.commitments" stage="etap 6" description="Moje zobowiązania, czekam na i follow-upy z cytatami źródeł." />} />
                 <Route path="notatki" element={<ModulePage title="nav.notes" stage="etap 7" description="Notatki, dokumenty, OCR i wyszukiwanie po wszystkim." />} />
                 <Route path="kontakty" element={<ModulePage title="nav.contacts" stage="etap 7" description="Jedna książka kontaktów z historią maili, spotkań i zobowiązań." />} />
-                <Route path="asystent" element={<ModulePage title="nav.assistant" stage="etap 5" description="Rozmowa z lokalnym AI na Twojej Ollamie: polecenia, podgląd i zatwierdzanie." />} />
+                <Route path="asystent" element={<AssistantPage settings={s} />} />
                 <Route path="*" element={<DashboardPage settings={s} />} />
               </Routes>
             </main>

@@ -30,7 +30,8 @@ test("pulpit jak na mockupie: karty, statusy, brak błędów", async ({ page }, 
   for (const id of ["card-briefing", "card-agenda", "card-tasks", "card-inbox", "card-next-meeting", "card-commitments", "card-shifts", "card-planning", "card-activity"]) {
     await expect(page.getByTestId(id)).toBeVisible();
   }
-  await expect(page.getByTestId("assistant-bubble")).toContainText("Przygotowałem Twój dzień");
+  // Tekst z mockupu na pustej bazie, a gdy inne testy dodały już grafik – briefing z prawdziwego dnia.
+  await expect(page.getByTestId("assistant-bubble")).toContainText(/Przygotowałem Twój dzień|Na dziś:|Jesteś na zmianie|Dziś zmiana|Wolne|Dzień po nockach/);
   await expect(page.getByTestId("clock")).toHaveText(/^\d{2}:\d{2}$/);
   await page.getByTestId("status-pills").click();
   await expect(page.getByRole("dialog")).toContainText("Serwer działa na Twoim komputerze");

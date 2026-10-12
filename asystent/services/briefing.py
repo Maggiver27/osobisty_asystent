@@ -7,7 +7,10 @@ import threading
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
+from ..models import TaskCompletion
 
 from . import agenda, events, planner, settings, shifts, taskquery
 from .ai_llm import LlmError
@@ -52,6 +55,7 @@ def facts(db: Session, holidays, weather=None, now: datetime | None = None) -> d
         "first_event": {"title": first.event.summary, "start": first.start.isoformat()} if first else None,
         "next_event": {"title": upcoming.event.summary, "start": upcoming.start.isoformat()} if upcoming else None,
         "tasks": len(rows),
+        "done_today": db.scalar(select(func.count()).select_from(TaskCompletion).where(TaskCompletion.completed_at >= start)) or 0,
         "overdue": sum(1 for t in rows if t.due and t.due[:10] < iso),
         "top3": [t.title for t in top3] or [t.title for t in rows if t.priority == 1][:3],
         "free_minutes": min(summary["capacity"], summary["free_minutes"]),

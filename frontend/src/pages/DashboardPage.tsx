@@ -1,4 +1,5 @@
 import { Hourglass, Sparkles } from "lucide-react";
+import { Link } from "react-router";
 
 import { ActivityCard } from "../cards/ActivityCard";
 import { AgendaCard } from "../cards/AgendaCard";
@@ -18,6 +19,7 @@ import { addDays } from "../lib/days";
 import { dayKey } from "../lib/format";
 import { useCountdowns, useView } from "../lib/calendar";
 import { useTaskOverview } from "../lib/tasks";
+import { useAiActions, useAiLog, useBriefing, type AiAction, type AiLogEntry, type BriefingFacts } from "../lib/ai";
 import { useCalendars, useSchedule } from "../lib/shifts";
 import type { AgendaItem, CardId, Dashboard, Settings } from "../lib/types";
 import { useNow } from "../lib/useNow";
@@ -43,6 +45,19 @@ function useTodayEvents(now: Date, tz: string): AgendaItem[] {
   return (view.data?.events ?? [])
     .filter((o) => !o.all_day)
     .map((o) => ({ start: new Date(o.start).toISOString(), end: new Date(o.end).toISOString(), title: o.summary, subtitle: o.location, color: o.color, video: /meet\.google|zoom\.us|teams\.microsoft/.test(o.url + o.description) ? o.url : undefined }));
+}
+
+/** Wpisy dziennika AI i propozycje czekające na zatwierdzenie jako „Aktywność asystenta”. */
+function activityItems(log: AiLogEntry[], pending: AiAction[], categoryLabel: (a: AiAction) => string): Dashboard["activity"] {
+  const waiting = pending.map((a) => ({ time: a.created_at, title: a.preview.split("\n")[0], detail: categoryLabel(a), kind: "proposal", needs_review: true }));
+  const done = log.filter((e) => e.kind !== "proposal").map((e) => ({ time: e.at, title: e.title, detail: e.kind === "chat" ? e.detail.split("\n")[0] : e.detail, kind: e.kind }));
+  return [...waiting, ...done].slice(0, 8);
+}
+
+/** Liczby do karty briefingu z prawdziwego dnia (poczta i follow-upy dojdą w etapie 6). */
+function realBriefing(facts: BriefingFacts, text: string): Dashboard["briefing"] {
+  const total = facts.tasks + facts.done_today;
+  return { priorities: facts.top3.length, meetings: facts.meetings, follow_ups: 0, new_messages: 0, progress: total ? facts.done_today / total : 0, message: text };
 }
 
 /** Odliczanie z kalendarza („Urlop · za 12 dni”) dla wydarzeń z włączoną opcją odliczania. */
@@ -71,15 +86,22 @@ export function DashboardPage({ settings }: { settings: Settings }) {
   const taskOverview = useTaskOverview().data;
   // Pulpit przechodzi na prawdziwe zadania, gdy masz już jakieś zadanie albo projekt (wcześniej: przykład z mockupu).
   const hasTasks = Boolean(taskOverview && (taskOverview.projects.length > 0 || Object.values(taskOverview.counts).some((n) => n > 0)));
+  const myCalendars = (useCalendars().data ?? []).some((c) => c.owner === "me");
+  // Briefing z prawdziwego dnia, gdy masz już grafik, zadania albo wydarzenia; wcześniej tekst z mockupu.
+  const hasRealDay = hasTasks || myCalendars || calendarToday.length > 0;
+  const briefing = useBriefing().data;
+  const aiLog = useAiLog(10).data ?? [];
+  const pending = useAiActions("pending").data ?? [];
 
   if (dashboard.isPending) return <Loading />;
   if (dashboard.isError) return <ErrorBox onRetry={() => dashboard.refetch()} />;
   const data = dashboard.data;
+  const briefingData = hasRealDay && briefing ? realBriefing(briefing.facts, briefing.text) : data.briefing;
 
   const render: Record<CardId, (d: Dashboard) => React.ReactNode> = {
     briefing: (d) => (
       <BriefingCard
-        data={d.briefing}
+        data={hasRealDay && briefing ? realBriefing(briefing.facts, briefing.text) : d.briefing}
         name={settings["profile.name"]}
         now={now}
         tz={tz}
@@ -101,7 +123,7 @@ export function DashboardPage({ settings }: { settings: Settings }) {
     commitments: (d) => <CommitmentsCard data={d.commitments} now={now} tz={tz} />,
     smart_planning: (d) => (hasTasks ? <PlannerCard tz={tz} /> : <SmartPlanningCard data={d.smart_planning} tz={tz} />),
     shifts: () => <ShiftsCard now={now} tz={tz} />,
-    activity: (d) => <ActivityCard items={d.activity} now={now} tz={tz} />,
+    activity: (d) => <ActivityCard items={aiLog.length || pending.length ? activityItems(aiLog, pending, (a) => t(`ai.cat.${a.category}`)) : d.activity} now={now} tz={tz} />,
   };
 
   return (
@@ -111,10 +133,11 @@ export function DashboardPage({ settings }: { settings: Settings }) {
           <h1 className="font-display text-[28px] font-light tracking-[0.14em] uppercase md:text-[38px]">{t("hero.title")}</h1>
           <p className="text-[15px] text-text-dim md:text-[17px]">{t("hero.subtitle")}</p>
         </div>
-        <div className="glass flex flex-1 items-center gap-4 px-5 py-3.5 lg:max-w-[560px]" data-testid="assistant-bubble">
+        <Link to="/asystent" className="glass glass-hover flex flex-1 items-center gap-4 px-5 py-3.5 lg:max-w-[560px]" data-testid="assistant-bubble" title={t("ai.bubble.open")}>
           <Sparkles className="h-6 w-6 shrink-0 text-glow" />
-          <p className="text-[14.5px] leading-snug">„{data.briefing.message}”</p>
-        </div>
+          <p className="text-[14.5px] leading-snug">„{briefingData.message}”</p>
+          {pending.length > 0 && <span className="chip ml-auto shrink-0 border-warm/50 text-warm normal-case">{t("ai.card.pending", { n: pending.length })}</span>}
+        </Link>
         <p className="hidden text-right text-[11.5px] leading-snug tracking-[0.12em] text-text-dim uppercase xl:ml-auto xl:block xl:max-w-[220px]">{t("hero.motto")}</p>
       </div>
       {data.demo && <p className="mb-3 text-[12px] text-warm/90">{t("demo.banner")}</p>}

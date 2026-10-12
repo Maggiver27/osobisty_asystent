@@ -8,6 +8,15 @@ export type Settings = {
   "location.longitude": number;
   "location.timezone": string;
   "ai.mode": "local" | "hybrid" | "cloud";
+  "ai.model": string;
+  "ai.vision_model": string;
+  "ai.protocol": "auto" | "native" | "json";
+  "ai.permissions": Record<"tasks" | "calendar" | "shifts" | "planner" | "reminders" | "delete", "off" | "ask" | "auto">;
+  "ai.style": "short" | "detailed";
+  "ai.briefing_ai": boolean;
+  "ai.cloud_key": string;
+  "ai.cloud_model": "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+  "ai.cloud_limit_usd": number;
   "dashboard.cards": { id: CardId; visible: boolean }[];
   "notify.ntfy_server": string;
   "notify.ntfy_topic": string;

@@ -1,4 +1,4 @@
-import { CalendarPlus, CornerDownLeft, Search, Settings } from "lucide-react";
+import { Bot, CalendarPlus, CornerDownLeft, Search, Settings } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 
@@ -13,7 +13,7 @@ export const PALETTE_EVENT = "asystent:palette";
 
 type Item = { id: string; icon: ReactNode; label: string; detail?: string; run: () => void };
 
-/** Ctrl+K (⌘K) z każdego miejsca: szybkie dodanie wydarzenia, szukanie w kalendarzu i przejście do modułu. */
+/** Ctrl+K (⌘K) z każdego miejsca: szybkie dodanie wydarzenia, pytanie do asystenta, szukanie w kalendarzu i przejście do modułu. */
 export function CommandPalette({ tz }: { tz: string }) {
   const t = useT();
   const lang = useLang();
@@ -77,6 +77,7 @@ export function CommandPalette({ tz }: { tz: string }) {
   }
   if (query) {
     items.push({ id: "quick", icon: <CalendarPlus className="h-4 w-4 text-glow" />, label: t("palette.add", { text: text.trim() }), run: () => void parse() });
+    items.push({ id: "ask", icon: <Bot className="h-4 w-4 text-glow" />, label: t("ai.palette.ask", { text: text.trim() }), run: () => go(`/asystent?q=${encodeURIComponent(text.trim())}`) });
   }
   for (const hit of hits.slice(0, 5)) {
     const when = hit.next ?? hit.start;
