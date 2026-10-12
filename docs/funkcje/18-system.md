@@ -17,6 +17,7 @@
 | SYS-11 | Eksport wszystkiego | pełny eksport danych (JSON + `.ics` + CSV) i całkowite usunięcie | 1 |
 | SYS-12 | API | REST z dokumentacją OpenAPI (`/docs`), tokeny dla integracji (np. AEGIS) z zakresem uprawnień | 0 |
 | SYS-13 | Wydajność | panel otwiera się w < 1 s na komputerze, < 2 s na telefonie przez Tailscale | 0 |
+| SYS-15 | Monitor sprzętu | temperatura i obciążenie karty (`nvidia-smi`), opcjonalnie temperatura procesora (LibreHardwareMonitor), wolne miejsce na dyskach; ostrzeżenia na panelu | 0 |
 | SYS-14 | Testy automatyczne | GitHub Actions na Windows i Linux przy każdej zmianie (już działa) | ✅ |
 
 ## Gotowe, gdy

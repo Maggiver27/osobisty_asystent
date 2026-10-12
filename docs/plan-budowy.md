@@ -1,16 +1,17 @@
 # Plan budowy osobistego asystenta: całość
 
-Wersja 3.1 z 12.10.2026. Dokumenty powiązane:
+Wersja 3.2 z 12.10.2026. Dokumenty powiązane:
 - **[opis wszystkich funkcji](funkcje/README.md)**: ok. 360 funkcji w 18 modułach,
 - [specyfikacja grafiku](spec-shift-planner.md),
 - [ocena researchu](ocena-researchu.md),
+- [sprzęt: profil i zalecenia 24/7](sprzet.md),
 - mockup panelu [`design/panel-mockup.webp`](design/panel-mockup.webp).
 
 ## 0. Ustalenia
 
 | Temat | Decyzja | Co z niej wynika |
 |---|---|---|
-| Serwer | stacjonarny komputer w domu, **Windows 11 Pro** | usługa Windows, autostart, BitLocker, DPAPI; alarmy działają także przy wyłączonym komputerze (§2.2) |
+| Serwer | stacjonarny komputer w domu, **Windows 11 Pro, i7-13700K, RTX 4060 Ti 16 GB, 48 GB DDR5** ([sprzęt](sprzet.md)) | usługa Windows, autostart, BitLocker, DPAPI; alarmy działają także przy wyłączonym komputerze (§2.2) |
 | **AI** | **prywatne, lokalne**, na Twojej istniejącej Ollamie, **RTX 4060 Ti 16 GB** | 0 zł za użycie; modele wspólne z AEGIS; główny model klasy 11–14B + Whisper + embeddingi mieszczą się w 16 GB; chmura (Claude) to opcja z limitem ([AI](funkcje/13-asystent-ai.md)) |
 | **Kalendarz** | **własny, poziom enterprise** | Twój kalendarz jest źródłem prawdy, a Google i Outlook to tylko synchronizowane konta; telefon widzi go natywnie przez CalDAV ([kalendarz](funkcje/02-kalendarz.md)) |
 | **Zadania** | **własne, poziom enterprise jak kalendarz** | zadania + projekty (Gantt, zależności, ścieżka krytyczna), GTD, nawyki, cele, automatyzacje, zadania w telefonie przez CalDAV; Todoist, To Do, Google Tasks i inne to tylko wtyczki importu/synchronizacji ([zadania](funkcje/04-zadania-projekty.md)) |
@@ -161,6 +162,8 @@ Kolejność jest celowa:
 
 | Ryzyko | Jak je ograniczam |
 |---|---|
+| Degradacja procesora i7-13700K (Vmin Shift) | BIOS z mikrokodem ≥ 0x12F, profil Intel Default Settings, monitor temperatur ([sprzęt](sprzet.md)) |
+| Niestabilna pamięć przy wyższych prędkościach | RAM zostaje na 5600 MT/s, bez dokładania zapasowych zestawów |
 | Komputer wyłączony / restart Windows | usługa wstaje sama, alarmy zaplanowane w ntfy, kalendarz w telefonie przez CalDAV (§2.2) |
 | Słaby sprzęt dla lokalnego AI | mniejszy model do klasyfikacji w tle; chmura tylko dla wybranych zadań z limitem; reszta asystenta działa bez AI |
 | Wygasłe logowanie do konta | status konta, powiadomienie „zaloguj ponownie”, tryb produkcyjny Google |
@@ -171,6 +174,7 @@ Kolejność jest celowa:
 | Złośliwy mail | treść = dane, uprawnienia, zatwierdzenia, testy |
 
 ## 8. Czego jeszcze potrzebuję
-Nic, żeby zacząć etapy 0–4. Przed etapem 5 (AI) przydadzą się:
-- wynik `ollama list` (jakie modele już masz, żeby nie dublować tych z AEGIS),
-- ilość RAM w komputerze (*Ustawienia → System → Informacje*).
+Nic, żeby zacząć etapy 0–4. Przed etapem 5 (AI):
+- wynik `ollama list` (żeby nie dublować modeli AEGIS),
+- lista dysków (polecenie w [sprzet.md](sprzet.md)), potrzebna do ustawienia kopii zapasowych,
+- najlepiej już po aktualizacji BIOS (mikrokod ≥ 0x12F).

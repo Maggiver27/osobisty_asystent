@@ -29,7 +29,9 @@ To był koszt trybu **Chmura** przy założeniu, że model w chmurze czyta **ka�
 
 Abonament Claude w aplikacji nie obejmuje użycia przez API przez własne programy, więc to byłby osobny koszt. W trybie **Lokalnym** ten koszt znika.
 
-### Twój sprzęt: RTX 4060 Ti 16 GB + Ollama, której już używasz
+### Twój sprzęt: RTX 4060 Ti 16 GB + i7-13700K + 48 GB RAM + Ollama, której już używasz
+
+Pełny profil i zalecenia: [sprzęt](../sprzet.md).
 
 Asystent **podłącza się do Twojej istniejącej Ollamy** (`localhost:11434`). Nie instaluje drugiej i korzysta z tych samych modeli co AEGIS.
 
@@ -51,7 +53,12 @@ Asystent **podłącza się do Twojej istniejącej Ollamy** (`localhost:11434`). 
 | Gemma 3 12B | wielojęzyczny, **rozumie obrazy** (zdjęcie grafiku) | |
 | gpt-oss 20B | najlepsze rozumowanie, jakie mieści 16 GB | zajmuje prawie całą kartę, więc nie razem z Whisperem ani modelem AEGIS |
 
-Prawdopodobny układ: jeden główny model wspólny z AEGIS (bez przeładowywania), Whisper i mały model do embeddingów. Ostateczną decyzję podejmie test.
+Prawdopodobny układ:
+- **na karcie:** jeden główny model wspólny z AEGIS (bez przeładowywania) + Whisper,
+- **na procesorze (i7-13700K, 48 GB RAM):** embeddingi i mały model do pracy w tle (np. nocna klasyfikacja maili), żeby nie zabierać karty AEGIS-owi,
+- **opcjonalnie karta + RAM razem:** większy model (klasa ~30B) do wolnych zadań nocnych.
+
+Ostateczną decyzję podejmie test.
 
 **Współdzielenie z AEGIS:**
 - jeden wspólny model, kiedy się da, bo przełączanie modeli trwa kilka sekund;

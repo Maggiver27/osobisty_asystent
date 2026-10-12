@@ -7,6 +7,7 @@ Osobisty asystent: kalendarz, grafik zmianowy, zadania, poczta, spotkania.
 - [`docs/funkcje/`](docs/funkcje/README.md): opis wszystkich funkcji, ok. 360 w 18 modułach.
 - [`docs/ocena-researchu.md`](docs/ocena-researchu.md): ocena researchu R1/R2, czyli co zostawić, co poprawić i od czego zacząć.
 - [`docs/spec-shift-planner.md`](docs/spec-shift-planner.md): specyfikacja grafiku zmianowego (4 na 4 itd.), pełna lista funkcji My Shift Planner.
+- [`docs/sprzet.md`](docs/sprzet.md): komputer-serwer (i7-13700K, RTX 4060 Ti 16 GB, 48 GB) i zalecenia do pracy 24/7.
 - [`docs/design/panel-mockup.webp`](docs/design/panel-mockup.webp): docelowy wygląd panelu.
 
 ## Grafik zmianowy (`shift_planner/`)
