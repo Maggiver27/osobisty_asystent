@@ -19,16 +19,16 @@ Lista funkcji My Shift Planner pochodzi z opisów aplikacji w App Store i Google
 | Wzorce: 4 On / 4 Off, DuPont, Continental, własne powtarzalne | 8 gotowych + dowolny zapis `"2D 2N 4O"` (Continental różni się między firmami, więc wpisujesz swój układ) | ✅ |
 | Grafiki niepowtarzalne (ręczne wpisywanie dni) | tryb „malowania”: wybierasz zmianę i stukasz w dni | 1 |
 | Wiele grafików / rot | osobne kalendarze zmian (praca główna, druga praca, partner) | 1 |
-| Alarmy i powiadomienia przed zmianą | push na telefon (ntfy), osobny czas dla każdego rodzaju zmiany | 1 (podstawa), 4 (cisza nocna, eskalacja) |
+| Alarmy i powiadomienia przed zmianą | push na telefon (ntfy, zaplanowany z wyprzedzeniem), osobny czas dla każdego rodzaju zmiany; także przypomnienia w kalendarzu telefonu | 1 (podstawa), 5 (cisza nocna, eskalacja) |
 | Notatki i przypomnienia do dnia | notatka + przypomnienie na dzień | 1 |
 | Nadgodziny | `Override(ADD)` + własne godziny | ✅ rdzeń, UI w 1 |
 | Urlop roczny (limit, wykorzystany, pozostały) | pula dni lub godzin na rok urlopowy, liczona automatycznie | 1 |
 | Choroba i inne nieobecności | rodzaje dni: urlop, L4, szkolenie, dyżur, wolne | ✅ rdzeń, rozszerzenie w 1 |
 | Wynagrodzenie: stawka godzinowa, szacunek brutto | stawki per rodzaj zmiany, dodatki (noc, weekend, święto, nadgodziny), nieopłacane przerwy | 1 |
 | Raporty i podsumowania czasu pracy | tydzień, miesiąc, okres rozliczeniowy, rok; eksport CSV/PDF | ✅ podstawa (`summarize`), reszta w 1 |
-| Synchronizacja z kalendarzem urządzenia | `.ics` teraz, zapis do Google Calendar przez API w etapie 2 | ✅ `.ics`, 2 |
+| Synchronizacja z kalendarzem urządzenia | `.ics` teraz; kalendarz telefonu przez CalDAV w etapie 2; Google Calendar dwukierunkowo w etapie 3 | ✅ `.ics`, 2, 3 |
 | Udostępnianie grafiku partnerowi / rodzinie / współpracownikom | link tylko do odczytu albo subskrypcja `.ics`; nakładka grafiku partnera i wyszukiwarka „wspólne wolne” | 1 |
-| Widżety | karta „Grafik 14 dni” i chip zmiany na panelu. Na ekranie telefonu PWA nie może mieć widżetu, więc zastępczo dostajesz codzienne powiadomienie „Jutro: N 18–06”. Prawdziwy widżet wymaga małej aplikacji Android (później). | 1 / później |
+| Widżety | karta „Grafik 14 dni” i chip zmiany na panelu (1); codzienne powiadomienie „Jutro: N 18–06” (1); od etapu 2 grafik jest w natywnym kalendarzu telefonu przez CalDAV, więc działają **widżety kalendarza telefonu**. Własny widżet z kolorami D/N/O wymagałby małej aplikacji Android (opcjonalnie później). | 1, 2 |
 | Kopia zapasowa i przywracanie, synchronizacja w chmurze | nocny backup bazy + eksport/import JSON; dane są na Twoim serwerze, więc telefon i komputer widzą to samo | 0–1 |
 | Personalizacja (kolory, motyw) | tokeny kolorów, tapeta, PL/EN | 0 |
 
@@ -46,8 +46,9 @@ Lista funkcji My Shift Planner pochodzi z opisów aplikacji w App Store i Google
 | Dyżur / gotowość (on-call) | liczony osobno w statystykach i stawkach | 1 |
 | Rejestr zamian | kto komu „wisi” zmianę | 1 |
 | Święta UK (Anglia i Walia) z gov.uk | dodatki świąteczne, oznaczenie w kalendarzu | 1 |
-| Import grafiku ze zdjęcia lub PDF z pracy | AI odczytuje tabelę, Ty zatwierdzasz podgląd | 4 |
-| Ustawianie grafiku głosem lub czatem | §7 | 4 |
+| Import grafiku ze zdjęcia lub PDF z pracy | AI odczytuje tabelę, Ty zatwierdzasz podgląd | 5 |
+| Import z My Shift Planner | z kalendarza telefonu/Google z automatycznym rozpoznaniem wzorca, ze zrzutu ekranu albo ręcznie ([integracje](funkcje/16-konta-integracje.md#my-shift-planner)) | 3 |
+| Ustawianie grafiku głosem lub czatem | §7 | 5 |
 | Planowanie spotkań, zadań, briefingu i ciszy wokół zmian | §6 | 2–4 |
 
 ## 3. Model danych
@@ -171,7 +172,8 @@ Przykład wyniku z LLM (structured output, walidowany przed zapisem):
 ## 8. Synchronizacja z Google Calendar
 
 - **Etap 1 (gotowe):** plik `.ics` do jednorazowego importu do osobnego kalendarza „Grafik”. Czasy są w UTC, a UID jest stały (`{roster}-{RRRRMMDD}-{źródło}-{kod}`).
-- **Etap 2:** zapis przez Calendar API do kalendarza „Grafik” utworzonego przez asystenta:
+- **Etap 2:** grafik w kalendarzu telefonu przez wbudowany serwer CalDAV.
+- **Etap 3:** zapis przez Calendar API do kalendarza „Grafik” utworzonego przez asystenta:
   - deterministyczne ID zdarzenia (base32hex, `a–v0–9`), np. hash z `roster_id + dzień + źródło + kod`. Ponowne wysłanie nie tworzy duplikatu, tylko aktualizuje zdarzenie,
   - okno publikacji: od dziś do +90 dni, odświeżane codziennie i po każdej zmianie `Roster`/`Override`,
   - porównanie zbiorów ID (lokalnie vs Google): brakujące wstawić, zmienione zaktualizować, nadmiarowe usunąć, **wyłącznie w kalendarzu „Grafik”**,
@@ -204,6 +206,6 @@ Konfiguracja: stawka bazowa, dodatek nocny (godziny np. 22:00–06:00), weekendo
 | Nakładające się wersje grafiku | błąd walidacji | ✅ |
 | „Quick return” (nocka → dzień) | wykryte naruszenie 11 h | ✅ |
 | `.ics`: CRLF, zawijanie 75 bajtów, escaping, stałe UID | zgodne z RFC 5545, czyta je biblioteka `icalendar` | ✅ |
-| Ponowna publikacja do Google (etap 2) | zero duplikatów | 📋 |
-| Spotkanie proponowane w dzień po nocce (etap 3) | odrzucone z podaniem powodu | 📋 |
-| Powiadomienie w oknie snu (etap 4) | wstrzymane, krytyczne eskalowane | 📋 |
+| Ponowna publikacja do Google (etap 3) | zero duplikatów | 📋 |
+| Spotkanie proponowane w dzień po nocce (etap 4) | odrzucone z podaniem powodu | 📋 |
+| Powiadomienie w oknie snu (etap 5) | wstrzymane, krytyczne eskalowane | 📋 |
