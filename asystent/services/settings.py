@@ -77,6 +77,25 @@ def _ntfy_topic(value: object) -> str:
     return value.strip()
 
 
+def _integer(low: int, high: int) -> Callable[[object], int]:
+    def check(value: object) -> int:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or int(value) != value or not low <= value <= high:
+            raise ValueError(f"oczekiwano liczby całkowitej {low}–{high}")
+        return int(value)
+
+    return check
+
+
+def _folder(value: object) -> str:
+    # Pusty = bez drugiej kopii. Inaczej pełna ścieżka, np. D:\Kopie albo folder OneDrive.
+    if not isinstance(value, str) or len(value) > 260:
+        raise ValueError("oczekiwano ścieżki do 260 znaków")
+    value = value.strip()
+    if value and not (re.match(r"^[A-Za-z]:[\\/]", value) or value.startswith(("/", "\\\\"))):
+        raise ValueError("podaj pełną ścieżkę folderu, np. D:\\Kopie")
+    return value
+
+
 def _timezone(value: object) -> str:
     try:
         ZoneInfo(str(value))
@@ -129,6 +148,8 @@ DEFINITIONS: dict[str, SettingDef] = {
     "notify.tomorrow_time": SettingDef("20:00", _clock),
     "notify.tomorrow_off_days": SettingDef(False, _flag),
     "notify.note_reminders": SettingDef(True, _flag),
+    "backup.keep": SettingDef(14, _integer(1, 365)),
+    "backup.copy_to": SettingDef("", _folder),
 }
 
 

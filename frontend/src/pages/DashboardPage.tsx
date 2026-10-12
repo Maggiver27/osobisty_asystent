@@ -12,22 +12,41 @@ import { TasksCard } from "../cards/TasksCard";
 import { ErrorBox, Loading } from "../components/States";
 import { useT } from "../lib/i18n";
 import { useDashboard } from "../lib/queries";
-import type { CardId, Dashboard, Settings } from "../lib/types";
+import { ShiftStatus } from "../components/ShiftChip";
+import { addDays } from "../lib/days";
+import { dayKey } from "../lib/format";
+import { useCalendars, useSchedule } from "../lib/shifts";
+import type { AgendaItem, CardId, Dashboard, Settings } from "../lib/types";
 import { useNow } from "../lib/useNow";
+
+/** Dzisiejsze zmiany z moich grafików jako pozycje „Dzisiejszego planu” (także nocka z wczoraj, która trwa do rana). */
+function useTodayShifts(now: Date, tz: string): AgendaItem[] {
+  const today = dayKey(now, tz);
+  const calendars = useCalendars().data ?? [];
+  const mine = calendars.filter((c) => c.owner === "me");
+  const schedule = useSchedule(addDays(today, -1), today, mine.map((c) => c.id), mine.length > 0);
+  if (!mine.length) return [];
+  const names = new Map(mine.map((c) => [c.id, c.name]));
+  return (schedule.data?.days ?? [])
+    .flatMap((d) => d.shifts)
+    .filter((s) => s.start && s.end && dayKey(s.end, tz) >= today && dayKey(s.start, tz) <= today)
+    .map((s) => ({ start: new Date(s.start!).toISOString(), end: new Date(s.end!).toISOString(), title: `${s.icon ? `${s.icon} ` : ""}${s.name}`, subtitle: names.get(s.calendar_id) ?? "", color: s.color }));
+}
 
 export function DashboardPage({ settings }: { settings: Settings }) {
   const t = useT();
   const dashboard = useDashboard();
   const now = useNow(30_000);
   const tz = settings["location.timezone"];
+  const shiftsToday = useTodayShifts(now, tz);
 
   if (dashboard.isPending) return <Loading />;
   if (dashboard.isError) return <ErrorBox onRetry={() => dashboard.refetch()} />;
   const data = dashboard.data;
 
   const render: Record<CardId, (d: Dashboard) => React.ReactNode> = {
-    briefing: (d) => <BriefingCard data={d.briefing} name={settings["profile.name"]} now={now} tz={tz} />,
-    agenda: (d) => <AgendaCard items={d.agenda} now={now} tz={tz} />,
+    briefing: (d) => <BriefingCard data={d.briefing} name={settings["profile.name"]} now={now} tz={tz} shift={<ShiftStatus className="mt-2 text-[13.5px]" tz={tz} now={now} />} />,
+    agenda: (d) => <AgendaCard items={[...shiftsToday, ...d.agenda].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))} now={now} tz={tz} />,
     tasks: (d) => <TasksCard tasks={d.tasks} now={now} tz={tz} />,
     inbox: (d) => <InboxCard inbox={d.inbox} now={now} tz={tz} />,
     next_meeting: (d) => <NextMeetingCard meeting={d.next_meeting} now={now} tz={tz} />,

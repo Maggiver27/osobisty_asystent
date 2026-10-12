@@ -46,10 +46,10 @@ function trees(count: number, baseY: number, seed: number): string {
 /** Krajobraz z mockupu narysowany w SVG (bez zewnętrznych zdjęć): niebo, słońce, pasma gór, las, jezioro.
  *  Zachód słońca jest u góry po prawej, bo tylko ten pas ekranu nie jest zasłonięty kartami. */
 export const Wallpaper = memo(function Wallpaper({ variant }: { variant: Settings["ui.wallpaper"] }) {
-  if (variant === "plain") return <div className="fixed inset-0 -z-10 bg-ink-900" />;
+  if (variant === "plain") return <div className="fixed inset-0 -z-10 bg-ink-900 print:hidden" />;
   const p = PALETTES[variant];
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden bg-ink-900" aria-hidden>
+    <div className="fixed inset-0 -z-10 overflow-hidden bg-ink-900 print:hidden" aria-hidden>
       <svg className="h-full w-full" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">

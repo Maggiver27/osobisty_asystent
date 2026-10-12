@@ -153,8 +153,9 @@ const S = "/api/shifts";
 
 export const useCalendars = () => useQuery({ queryKey: ["shifts", "calendars"], queryFn: () => api<ShiftCalendar[]>(`${S}/calendars`) });
 
-export const useSchedule = (start: Day, end: Day, calendars?: number[]) =>
+export const useSchedule = (start: Day, end: Day, calendars?: number[], enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["shifts", "schedule", start, end, calendars?.join(",") ?? "all"],
     queryFn: () => {
       const params = new URLSearchParams({ start, end, ...(calendars ? { calendars: calendars.join(",") } : {}) });
@@ -211,6 +212,7 @@ export const shiftApi = {
   share: (calendarId: number, enable: boolean) =>
     api<{ token: string | null; path: string | null }>(`${S}/calendars/${calendarId}/share?enable=${enable}`, { method: "POST" }),
   undo: (groupId: string) => api(`${S}/history/${groupId}/undo`, { method: "POST" }),
+  importJson: (data: unknown) => api<{ calendars: number; overrides: number; notes: number }>(`${S}/import.json`, { method: "POST", json: data }),
 };
 
 /** Wykonuje zapis, pokazuje błąd z serwera i odświeża grafik oraz stan powiadomień. */

@@ -20,6 +20,7 @@ Write-Host "Osobisty asystent: instalacja z $RepoRoot" -ForegroundColor Cyan
 Write-Host "Dane: $DataDir   Port: $Port"
 
 Protect-DataDir $DataDir
+Test-BitLocker
 Ensure-Uv
 Ensure-Node
 Install-Backend (Join-Path $DataDir 'python')

@@ -2,19 +2,24 @@ import { CalendarPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ErrorBox, Loading } from "../../components/States";
+import { monthStart } from "../../lib/days";
+import { dayKey } from "../../lib/format";
 import { useT, type TranslationKey } from "../../lib/i18n";
 import { useCalendars } from "../../lib/shifts";
-import { Block, CalendarProps, LeaveAllowanceForm, PayRules, ShareExport } from "./CalendarPanel";
+import { Block, CalendarProps, ExportImport, LeaveAllowanceForm, PayRules, ShareExport } from "./CalendarPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { MonthView } from "./MonthView";
 import { PatternPanel } from "./PatternPanel";
 import { SummaryPanel } from "./SummaryPanel";
 import { TypesEditor } from "./TypeForm";
 import { Wizard } from "./Wizard";
+import { ListView, YearView } from "./YearListViews";
 
-type Tab = "month" | "summary" | "setup" | "history";
+type Tab = "month" | "year" | "list" | "summary" | "setup" | "history";
 const TABS: { id: Tab; label: TranslationKey }[] = [
   { id: "month", label: "sh.tab.month" },
+  { id: "year", label: "sh.tab.year" },
+  { id: "list", label: "sh.tab.list" },
   { id: "summary", label: "sh.tab.summary" },
   { id: "setup", label: "sh.tab.setup" },
   { id: "history", label: "sh.tab.history" },
@@ -37,6 +42,7 @@ export function ShiftsPage({ tz }: { tz: string }) {
   const [tab, setTab] = useState<Tab>("month");
   const [activeId, setActiveId] = useState<number | null>(rememberedActive);
   const [creating, setCreating] = useState(false);
+  const [month, setMonth] = useState(monthStart(dayKey(new Date(), tz)));
 
   useEffect(() => {
     try {
@@ -71,7 +77,7 @@ export function ShiftsPage({ tz }: { tz: string }) {
 
   return (
     <div className="space-y-4 px-4 pb-24 md:px-6">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
         <h1 className="font-display text-[30px] font-light tracking-[0.12em] uppercase">{t("nav.shifts")}</h1>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("sh.calendars")}>
           {list.map((c) => (
@@ -91,7 +97,7 @@ export function ShiftsPage({ tz }: { tz: string }) {
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1" role="tablist">
+      <div className="flex flex-wrap gap-1 print:hidden" role="tablist">
         {TABS.map(({ id, label }) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`tab ${tab === id ? "tab-active" : ""}`} onClick={() => setTab(id)}>
             {t(label)}
@@ -99,8 +105,21 @@ export function ShiftsPage({ tz }: { tz: string }) {
         ))}
       </div>
 
-      {tab === "month" && <MonthView calendars={list} active={active} tz={tz} />}
-      {tab === "summary" && <SummaryPanel key={active.id} calendar={active} />}
+      {tab === "month" && <MonthView calendars={list} active={active} tz={tz} month={month} setMonth={setMonth} />}
+      {tab === "year" && (
+        <YearView
+          active={active}
+          tz={tz}
+          month={month}
+          setMonth={setMonth}
+          onOpenMonth={(m) => {
+            setMonth(m);
+            setTab("month");
+          }}
+        />
+      )}
+      {tab === "list" && <ListView calendars={list} tz={tz} month={month} setMonth={setMonth} />}
+      {tab === "summary" && <SummaryPanel key={active.id} calendar={active} calendars={list} tz={tz} />}
       {tab === "setup" && (
         <div key={active.id} className="grid items-start gap-4 xl:grid-cols-2">
           <div className="space-y-4">
@@ -123,6 +142,9 @@ export function ShiftsPage({ tz }: { tz: string }) {
             </Block>
             <Block title={t("sh.setup.share")}>
               <ShareExport calendar={active} />
+            </Block>
+            <Block title={t("sh.setup.export")}>
+              <ExportImport />
             </Block>
           </div>
         </div>

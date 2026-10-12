@@ -11,11 +11,12 @@ import { DayDialog } from "./DayDialog";
 
 const RESTORE = "";
 
-export function MonthView({ calendars, active, tz }: { calendars: ShiftCalendar[]; active: ShiftCalendar; tz: string }) {
+type Props = { calendars: ShiftCalendar[]; active: ShiftCalendar; tz: string; month: Day; setMonth: (m: Day) => void };
+
+export function MonthView({ calendars, active, tz, month, setMonth }: Props) {
   const t = useT();
   const lang = useLang();
   const today = dayKey(new Date(), tz);
-  const [month, setMonth] = useState(monthStart(today));
   const [showAll, setShowAll] = useState(true);
   const grid = monthGrid(month);
   const schedule = useSchedule(grid[0], grid[41], showAll ? undefined : [active.id]);
@@ -255,6 +256,7 @@ function Cell({ day, data, today, outside, rest, painted, paintColor, order, tz,
             <span className="font-bold" style={{ color: s.kind === "off" ? undefined : s.color }}>
               {s.code}
             </span>
+            {s.icon && <span aria-hidden>{s.icon}</span>}
             {s.start && <span className="hidden truncate text-text-dim md:inline">{shortHours(s, tz, lang)}</span>}
             {(s.source === "override" || s.swap) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-glow" aria-hidden />}
           </span>
@@ -270,7 +272,7 @@ function Legend({ calendar }: { calendar: ShiftCalendar }) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-[12px] text-text-dim">
       {calendar.types.map((type) => (
         <span key={type.id} className="flex items-center gap-1.5">
-          <CodeBadge code={type.code} color={type.color} size="sm" /> {type.name}
+          <CodeBadge code={type.code} color={type.color} size="sm" /> {type.icon} {type.name}
           {type.start && type.end && <span className="text-text-mute">{`${type.start}–${type.end}`}</span>}
         </span>
       ))}

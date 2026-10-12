@@ -1,4 +1,5 @@
 import { Bell, CalendarDays, Mail, Sparkles, Target } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Card } from "../components/Card";
 import { formatLongDate } from "../lib/format";
@@ -49,7 +50,9 @@ function ProgressRing({ value }: { value: number }) {
   );
 }
 
-export function BriefingCard({ data, name, now, tz }: { data: Dashboard["briefing"]; name: string; now: Date; tz: string }) {
+type Props = { data: Dashboard["briefing"]; name: string; now: Date; tz: string; shift?: ReactNode };
+
+export function BriefingCard({ data, name, now, tz, shift }: Props) {
   const t = useT();
   const lang = useLang();
   const summary =
@@ -78,6 +81,7 @@ export function BriefingCard({ data, name, now, tz }: { data: Dashboard["briefin
           </p>
           <p className="text-[14px] leading-snug text-text-dim">{summary}</p>
           <p className="text-[14px] text-text-dim">{t("briefing.ontrack")}</p>
+          {shift}
         </div>
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2">

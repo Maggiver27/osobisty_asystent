@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Date as SADate
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from shift_planner import Kind, Override, OverrideMode, RotationPattern, Roster, ShiftInstance, ShiftType, expand, rest_violations
@@ -795,3 +796,94 @@ def _off_block(items: list[ShiftInstance], today: date) -> dict | None:
     while end + timedelta(days=1) not in working and (end - today).days < 21:
         end += timedelta(days=1)
     return {"day": (today - start).days + 1, "of": (end - start).days + 1, "from": start.isoformat(), "to": end.isoformat()}
+
+
+# --- eksport i import (JSON) -----------------------------------------------------------------------
+
+EXPORT_FORMAT = "osobisty-asystent/grafik"
+_NOT_EXPORTED = {"id", "calendar_id", "created_at", "updated_at", "share_token"}
+
+
+def _plain(row) -> dict:
+    return {k: v for k, v in to_dict(row).items() if k not in _NOT_EXPORTED}
+
+
+def _values(model, data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ShiftError("oczekiwano obiektu")
+    return {k: v for k, v in _from_dict(model, data).items() if k not in _NOT_EXPORTED}
+
+
+def export_all(db: Session) -> dict:
+    """Wszystkie grafiki z rodzajami zmian, wzorcami, wyjątkami, stawkami, pulą urlopu i notatkami dnia."""
+    out: dict = {"format": EXPORT_FORMAT, "version": 1, "exported_at": utcnow().isoformat(), "calendars": [], "notes": []}
+    for calendar in calendars(db):
+        by_calendar = lambda model, *order: db.scalars(select(model).where(model.calendar_id == calendar.id).order_by(*order))  # noqa: E731
+        out["calendars"].append(
+            {
+                **_plain(calendar),
+                "types": [_plain(t) for t in types_of(db, calendar.id)],
+                "rosters": [_plain(r) for r in rosters_of(db, calendar.id)],
+                "overrides": [_plain(o) for o in by_calendar(ShiftOverrideRow, ShiftOverrideRow.day, ShiftOverrideRow.id)],
+                "pay_rules": [_plain(p) for p in by_calendar(PayRule, PayRule.valid_from)],
+                "allowances": [_plain(a) for a in by_calendar(LeaveAllowance, LeaveAllowance.year_start)],
+            }
+        )
+    out["notes"] = [_plain(n) for n in db.scalars(select(DayNote).order_by(DayNote.day))]
+    return out
+
+
+def import_all(db: Session, data: dict) -> dict:
+    """Dodaje grafiki z pliku eksportu (istniejące zostają; ta sama nazwa dostaje dopisek). Całość cofa jedno „Cofnij”."""
+    if not isinstance(data, dict) or data.get("format") != EXPORT_FORMAT:
+        raise ShiftError("to nie jest plik eksportu grafiku")
+    if data.get("version") != 1:
+        raise ShiftError("nieobsługiwana wersja pliku eksportu")
+    changes = Changes(db, "Import grafiku z pliku")
+    names = {c.name for c in calendars(db)}
+    counts = {"calendars": 0, "overrides": 0, "notes": 0}
+    try:
+        for item in data.get("calendars", []):
+            values = {k: v for k, v in _values(ShiftCalendar, item).items() if k in ("name", "owner", "color", "timezone", "holiday_region", "sort_order")}
+            _validate_calendar(values)
+            name = str(values.get("name") or "Grafik")[:70]
+            while name in names:
+                name = f"{name} (import)"[:80]
+            names.add(name)
+            calendar = changes.create("calendar", ShiftCalendar(**{**values, "name": name}, created_at=utcnow()))
+            codes = set()
+            for t in item.get("types", []):
+                type_values = _values(ShiftTypeRow, t)
+                _check_type(type_values)
+                changes.create("type", ShiftTypeRow(calendar_id=calendar.id, **type_values))
+                codes.add(type_values["code"])
+            for r in item.get("rosters", []):
+                roster = _values(RosterRow, r)
+                _check_pattern(roster["pattern"], codes)
+                changes.create("roster", RosterRow(calendar_id=calendar.id, created_at=utcnow(), **roster))
+            for o in item.get("overrides", []):
+                override = _values(ShiftOverrideRow, o)
+                if override["code"] not in codes and override["code"] != OFF:
+                    raise ShiftError(f"wyjątek z nieznanym kodem {override['code']}")
+                _hhmm(override.get("start"))
+                _hhmm(override.get("end"))
+                changes.create("override", ShiftOverrideRow(calendar_id=calendar.id, created_at=utcnow(), **override))
+                counts["overrides"] += 1
+            for p in item.get("pay_rules", []):
+                changes.create("pay", PayRule(calendar_id=calendar.id, **_values(PayRule, p)))
+            for a in item.get("allowances", []):
+                changes.create("leave", LeaveAllowance(calendar_id=calendar.id, **_values(LeaveAllowance, a)))
+            counts["calendars"] += 1
+        for n in data.get("notes", []):
+            note = _values(DayNote, n)
+            if db.scalar(select(DayNote).where(DayNote.day == note["day"])) is None:
+                changes.create("note", DayNote(updated_at=utcnow(), **note))
+                counts["notes"] += 1
+        db.commit()
+    except ShiftError:
+        db.rollback()
+        raise
+    except (KeyError, TypeError, ValueError, IntegrityError) as error:
+        db.rollback()
+        raise ShiftError(f"błędny plik eksportu: {error.__class__.__name__}: {error}") from error
+    return counts

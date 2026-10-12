@@ -7,6 +7,7 @@ import { formatShortDate, formatTime } from "../lib/format";
 import { useLang, useT, type TranslationKey } from "../lib/i18n";
 import { useHealth, useSessions, useSettingsHistory, useUndoSetting, useUpdateSettings } from "../lib/queries";
 import type { Settings } from "../lib/types";
+import { BackupsSection } from "./BackupsSection";
 import { NotificationsSection } from "./NotificationsSection";
 
 export function SettingsPage({ settings, onLogout }: { settings: Settings; onLogout: () => void }) {
@@ -134,6 +135,7 @@ export function SettingsPage({ settings, onLogout }: { settings: Settings; onLog
           </ul>
         </Section>
 
+        <BackupsSection settings={settings} tz={tz} />
         <HistorySection tz={tz} lang={lang} />
         <SessionsSection tz={tz} lang={lang} onLogout={onLogout} />
         <PasswordSection />

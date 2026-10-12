@@ -188,6 +188,17 @@ function New-AppShortcut([int]$Port) {
     Write-Ok 'Skrót "Osobisty asystent" na pulpicie i w menu Start.'
 }
 
+function Test-BitLocker {
+    # Tylko ostrzeżenie: włączenie szyfrowania to Twoja decyzja (Ustawienia > Prywatność i zabezpieczenia > Szyfrowanie urządzenia).
+    try {
+        $volume = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop
+        if ($volume.ProtectionStatus -eq 'On') { Write-Ok "BitLocker szyfruje dysk $env:SystemDrive." }
+        else { Write-Note "BitLocker jest wyłączony na $env:SystemDrive. Włącz go, żeby baza i kopie były zaszyfrowane na wypadek kradzieży komputera." }
+    } catch {
+        Write-Note 'Nie udało się sprawdzić BitLockera (sprawdź ręcznie: manage-bde -status).'
+    }
+}
+
 function Enable-TailscaleServe([int]$Port) {
     if (-not (Test-Command 'tailscale')) {
         Write-Note 'Tailscale nie jest zainstalowany: dostęp z telefonu skonfigurujesz później (README).'

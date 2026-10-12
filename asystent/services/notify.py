@@ -360,31 +360,29 @@ class Notifier:
         db.commit()
         return counts
 
-    # --- praca w tle ---
+    # --- praca w tle (pętla w services/jobs.py) ---
+
+    def attach(self) -> None:
+        """Wiąże budzenie z bieżącą pętlą asyncio (wołane przy starcie pracy w tle)."""
+        self._loop = asyncio.get_running_loop()
+        self._wake = asyncio.Event()
 
     def poke(self) -> None:
         """Coś się zmieniło (grafik, ustawienia): zsynchronizuj wkrótce."""
         if self._loop is not None and self._wake is not None:
             self._loop.call_soon_threadsafe(self._wake.set)
 
-    async def run(self, database, holidays) -> None:
-        self._loop = asyncio.get_running_loop()
-        self._wake = asyncio.Event()
-        holidays_checked: date | None = None
-        while True:
-            if holidays_checked != date.today():
-                if await asyncio.to_thread(holidays.refresh):
-                    log.info("Święta UK odświeżone z gov.uk")
-                holidays_checked = date.today()
-            await asyncio.to_thread(self._sync_with_session, database, holidays)
-            try:
-                await asyncio.wait_for(self._wake.wait(), timeout=self.interval)
-                await asyncio.sleep(2)  # kilka zmian pod rząd = jedna synchronizacja
-            except TimeoutError:
-                pass
-            self._wake.clear()
+    async def wait(self) -> None:
+        """Czeka na zmianę albo upływ `interval`; kilka zmian pod rząd daje jedną synchronizację."""
+        assert self._wake is not None, "najpierw attach()"
+        try:
+            await asyncio.wait_for(self._wake.wait(), timeout=self.interval)
+            await asyncio.sleep(2)
+        except TimeoutError:
+            pass
+        self._wake.clear()
 
-    def _sync_with_session(self, database, holidays) -> None:
+    def sync_with_session(self, database, holidays) -> None:
         with database.session() as db:
             result = self.sync(db, holidays)
         if result["errors"]:

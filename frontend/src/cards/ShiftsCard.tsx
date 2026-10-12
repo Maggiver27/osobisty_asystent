@@ -16,7 +16,7 @@ export function ShiftsCard({ now, tz }: { now: Date; tz: string }) {
   const today = dayKey(now, tz);
   const calendars = useCalendars();
   const mine = (calendars.data ?? []).filter((c) => c.owner === "me").map((c) => c.id);
-  const schedule = useSchedule(today, addDays(today, 13), mine.length ? mine : undefined);
+  const schedule = useSchedule(today, addDays(today, 13), mine.length ? mine : undefined, calendars.isSuccess);
   const weekday = (day: string) => new Intl.DateTimeFormat(lang === "pl" ? "pl-PL" : "en-GB", { weekday: "narrow", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
   const action = (

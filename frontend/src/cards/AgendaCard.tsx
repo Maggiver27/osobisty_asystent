@@ -40,7 +40,10 @@ export function AgendaCard({ items, now, tz }: { items: AgendaItem[]; now: Date;
                 <div className="text-text">{formatTime(item.start, tz, lang)}</div>
                 <div>{formatTime(item.end, tz, lang)}</div>
               </div>
-              <span className={`h-9 w-[3px] shrink-0 rounded-full ${BAR[item.color] ?? "bg-glow"}`} />
+              <span
+                className={`h-9 w-[3px] shrink-0 rounded-full ${item.color.startsWith("#") ? "" : (BAR[item.color] ?? "bg-glow")}`}
+                style={item.color.startsWith("#") ? { background: item.color } : undefined}
+              />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-medium">{item.title}</div>
                 <div className="truncate text-[12px] text-text-dim">{item.subtitle}</div>

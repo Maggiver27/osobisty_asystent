@@ -82,6 +82,13 @@ jobs:
       - name: Aktualizacja
         shell: powershell
         run: .\scripts\windows\update.ps1 -NoPull
+      - name: Przywracanie z kopii
+        shell: powershell
+        run: |
+          $latest = Get-ChildItem C:\ProgramData\OsobistyAsystent\backups -Filter 'asystent-*.db' | Sort-Object Name -Descending | Select-Object -First 1
+          .\scripts\windows\restore.ps1 -Backup $latest.Name
+          $live = Invoke-RestMethod http://127.0.0.1:8765/api/health/live
+          if (-not $live.ok) { throw 'API nie dziala po przywroceniu' }
       - name: Logi usługi
         if: failure()
         shell: powershell

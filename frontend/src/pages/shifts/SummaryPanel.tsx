@@ -1,25 +1,29 @@
-import { Download } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { useState } from "react";
 
 import { Choice, Field } from "../../components/Form";
 import { Loading } from "../../components/States";
 import { dayKey } from "../../lib/format";
-import { addMonths, monthEnd, monthStart, type Day } from "../../lib/days";
+import { addDays, addMonths, monthEnd, monthStart, weekdayIndex, type Day } from "../../lib/days";
 import { useLang, useT, type TranslationKey } from "../../lib/i18n";
 import { useLeave, useStats, useSwaps, type ShiftCalendar } from "../../lib/shifts";
 import { Block } from "./CalendarPanel";
 import { minutesLabel } from "./common";
+import { CommonOff } from "./YearListViews";
 
-type Period = "month" | "previous" | "year" | "custom";
+type Period = "week" | "month" | "previous" | "year" | "custom";
 
-export function SummaryPanel({ calendar }: { calendar: ShiftCalendar }) {
+export function SummaryPanel({ calendar, calendars, tz }: { calendar: ShiftCalendar; calendars: ShiftCalendar[]; tz: string }) {
   const t = useT();
   const today = dayKey(new Date(), calendar.timezone);
   const [period, setPeriod] = useState<Period>("month");
   const [from, setFrom] = useState(monthStart(today));
   const [to, setTo] = useState(monthEnd(today));
+  const monday = addDays(today, -weekdayIndex(today));
   const range: [Day, Day] =
-    period === "month"
+    period === "week"
+      ? [monday, addDays(monday, 6)]
+      : period === "month"
       ? [monthStart(today), monthEnd(today)]
       : period === "previous"
         ? [addMonths(today, -1), monthEnd(addMonths(today, -1))]
@@ -35,6 +39,7 @@ export function SummaryPanel({ calendar }: { calendar: ShiftCalendar }) {
             value={period}
             onChange={setPeriod}
             options={[
+              { id: "week", label: t("sh.stats.week") },
               { id: "month", label: t("sh.stats.month") },
               { id: "previous", label: t("sh.stats.previous") },
               { id: "year", label: t("sh.stats.year") },
@@ -61,6 +66,11 @@ export function SummaryPanel({ calendar }: { calendar: ShiftCalendar }) {
         <Block title={t("sh.swaps.title")} note={t("sh.swaps.note")}>
           <Swaps calendar={calendar} />
         </Block>
+        {calendars.length > 1 && (
+          <Block title={t("sh.common.title")} note={t("sh.common.note", { names: calendars.map((c) => c.name).join(", ") })}>
+            <CommonOff calendars={calendars} tz={tz} />
+          </Block>
+        )}
       </div>
     </div>
   );
@@ -113,9 +123,14 @@ function Stats({ calendar, from, to }: { calendar: ShiftCalendar; from: Day; to:
       ) : (
         <p className="text-[12.5px] text-text-dim">{t("sh.stats.noPay")}</p>
       )}
-      <a className="btn-ghost w-fit" href={`/api/shifts/calendars/${calendar.id}/stats.csv?start=${from}&end=${to}`} download>
-        <Download className="h-4 w-4" /> {t("sh.stats.csv")}
-      </a>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <a className="btn-ghost w-fit" href={`/api/shifts/calendars/${calendar.id}/stats.csv?start=${from}&end=${to}`} download>
+          <Download className="h-4 w-4" /> {t("sh.stats.csv")}
+        </a>
+        <button type="button" className="btn-ghost" onClick={() => window.print()}>
+          <Printer className="h-4 w-4" /> {t("sh.print")}
+        </button>
+      </div>
     </div>
   );
 }

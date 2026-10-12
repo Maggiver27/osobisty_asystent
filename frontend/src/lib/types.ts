@@ -17,7 +17,12 @@ export type Settings = {
   "notify.tomorrow_time": string;
   "notify.tomorrow_off_days": boolean;
   "notify.note_reminders": boolean;
+  "backup.keep": number;
+  "backup.copy_to": string;
 };
+
+export type BackupItem = { name: string; label: string; created: string; size: number };
+export type Backups = { directory: string; copy_to: string; keep: number; last_error: string | null; items: BackupItem[] };
 
 export type NotifyItem = { key: string; kind: string; fire_at: string; title: string; body: string; status: string; error: string | null };
 export type NotifyStatus = {

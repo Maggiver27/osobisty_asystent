@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -167,6 +168,19 @@ def _calendar_out(db: Session, calendar: ShiftCalendar) -> dict:
 @router.get("/templates")
 def templates() -> list[dict]:
     return [{"key": key, "name": name, "pattern": pattern} for key, (name, pattern) in TEMPLATES.items()]
+
+
+@router.get("/export.json")
+def export_json(db: Session = Depends(get_db)) -> Response:
+    """Kopia grafików do pliku (przeniesienie na inny komputer, archiwum)."""
+    body = json.dumps(shifts.export_all(db), ensure_ascii=False, indent=1)
+    name = f"grafik-{datetime.now(timezone.utc):%Y%m%d}.json"
+    return Response(body, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("/import.json")
+def import_json(data: dict, db: Session = Depends(get_db)) -> dict:
+    return _errors(lambda: shifts.import_all(db, data))
 
 
 @router.get("/calendars")

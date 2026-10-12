@@ -8,7 +8,7 @@ export function MicButton() {
   const lang = useLang();
   const [hint, setHint] = useState(false);
   return (
-    <div className="fixed right-5 bottom-20 z-20 flex items-center gap-3 md:bottom-6">
+    <div className="fixed right-5 bottom-20 z-20 flex items-center gap-3 md:bottom-6 print:hidden">
       {hint && (
         <span className="glass px-3 py-2 text-[12px] text-text-dim">{lang === "pl" ? "Sterowanie głosem: etap 8 planu." : "Voice control: stage 8 of the plan."}</span>
       )}

@@ -22,7 +22,10 @@ export function TypeForm({ value, onChange, onRemove }: { value: ShiftTypeInput;
     <div className="space-y-3 rounded-xl border border-line p-3" data-testid={`type-${value.code || "new"}`}>
       <div className="flex items-center gap-2">
         <CodeBadge code={value.code || "?"} color={value.color} />
-        <span className="flex-1 truncate text-[14px] font-medium">{value.name || t("sh.type.new")}</span>
+        <span className="flex-1 truncate text-[14px] font-medium">
+          {value.icon && <span aria-hidden>{value.icon} </span>}
+          {value.name || t("sh.type.new")}
+        </span>
         {onRemove && (
           <button type="button" className="icon-btn" onClick={onRemove} aria-label={t("sh.type.remove")} title={t("sh.type.remove")}>
             <Trash2 className="h-4 w-4" />
@@ -86,6 +89,9 @@ export function TypeForm({ value, onChange, onRemove }: { value: ShiftTypeInput;
         </Field>
         <Field label={t("sh.type.color")}>
           <input className="input h-[38px] p-1" type="color" value={value.color} onChange={(e) => set("color", e.target.value)} />
+        </Field>
+        <Field label={t("sh.type.icon")} hint={t("sh.type.iconHint")}>
+          <input className="input text-center" value={value.icon} maxLength={4} placeholder="☀️" onChange={(e) => set("icon", e.target.value.trim())} />
         </Field>
       </div>
       <button type="button" className="flex items-center gap-1 text-[12.5px] text-text-dim hover:text-text" aria-expanded={more} onClick={() => setMore(!more)}>

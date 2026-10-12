@@ -1,6 +1,6 @@
 # E25 Shift Planner: grafik zmianowy w kalendarzu asystenta
 
-Status: **specyfikacja + rdzeń zaimplementowany** (`shift_planner/`). Uzupełnia research R2: rozwija jednolinijkowy `ShiftCalendar` z §7 w pełny silnik.
+Status: **etap 1 zbudowany**: rdzeń (`shift_planner/`), API, panel, powiadomienia i kopie. Do zrobienia zostały punkty z etapów 2–5 (kalendarz telefonu, Google, import z My Shift Planner, AI). Uzupełnia research R2: rozwija jednolinijkowy `ShiftCalendar` z §7 w pełny silnik.
 
 ## 1. Cel
 
@@ -14,23 +14,23 @@ Lista funkcji My Shift Planner pochodzi z opisów aplikacji w App Store i Google
 
 | Funkcja My Shift Planner | U nas | Status / etap |
 |---|---|---|
-| Kalendarz zmian (widok miesiąca z kolorami) | widok miesiąca, roku i listy; kolor i ikona rodzaju zmiany | 1 |
-| Własne rodzaje zmian (nazwa, skrót, godziny, kolor) | `ShiftType` + kolor, ikona, rodzaj dnia | ✅ rdzeń, UI w 1 |
+| Kalendarz zmian (widok miesiąca z kolorami) | widok miesiąca, roku i listy; kolor i ikona rodzaju zmiany | ✅ |
+| Własne rodzaje zmian (nazwa, skrót, godziny, kolor) | `ShiftType` + kolor, ikona, rodzaj dnia | ✅ |
 | Wzorce: 4 On / 4 Off, DuPont, Continental, własne powtarzalne | 8 gotowych + dowolny zapis `"2D 2N 4O"` (Continental różni się między firmami, więc wpisujesz swój układ) | ✅ |
-| Grafiki niepowtarzalne (ręczne wpisywanie dni) | tryb „malowania”: wybierasz zmianę i stukasz w dni | 1 |
-| Wiele grafików / rot | osobne kalendarze zmian (praca główna, druga praca, partner) | 1 |
-| Alarmy i powiadomienia przed zmianą | push na telefon (ntfy, zaplanowany z wyprzedzeniem), osobny czas dla każdego rodzaju zmiany; także przypomnienia w kalendarzu telefonu | 1 (podstawa), 5 (cisza nocna, eskalacja) |
-| Notatki i przypomnienia do dnia | notatka + przypomnienie na dzień | 1 |
-| Nadgodziny | `Override(ADD)` + własne godziny | ✅ rdzeń, UI w 1 |
-| Urlop roczny (limit, wykorzystany, pozostały) | pula dni lub godzin na rok urlopowy, liczona automatycznie | 1 |
-| Choroba i inne nieobecności | rodzaje dni: urlop, L4, szkolenie, dyżur, wolne | ✅ rdzeń, rozszerzenie w 1 |
-| Wynagrodzenie: stawka godzinowa, szacunek brutto | stawki per rodzaj zmiany, dodatki (noc, weekend, święto, nadgodziny), nieopłacane przerwy | 1 |
-| Raporty i podsumowania czasu pracy | tydzień, miesiąc, okres rozliczeniowy, rok; eksport CSV/PDF | ✅ podstawa (`summarize`), reszta w 1 |
+| Grafiki niepowtarzalne (ręczne wpisywanie dni) | tryb „malowania”: wybierasz zmianę i stukasz w dni (albo przeciągasz) | ✅ |
+| Wiele grafików / rot | osobne kalendarze zmian (praca główna, druga praca, partner) | ✅ |
+| Alarmy i powiadomienia przed zmianą | push na telefon (ntfy, zaplanowany z wyprzedzeniem), osobny czas dla każdego rodzaju zmiany; także przypomnienia w kalendarzu telefonu (VALARM w `.ics`) | ✅ podstawa; 5: cisza nocna, eskalacja |
+| Notatki i przypomnienia do dnia | notatka + przypomnienie na dzień | ✅ |
+| Nadgodziny | `Override(ADD)` + własne godziny | ✅ |
+| Urlop roczny (limit, wykorzystany, pozostały) | pula dni lub godzin na rok urlopowy, liczona automatycznie | ✅ |
+| Choroba i inne nieobecności | rodzaje dni: urlop, L4, szkolenie, dyżur, wolne | ✅ |
+| Wynagrodzenie: stawka godzinowa, szacunek brutto | stawki per rodzaj zmiany, dodatki (noc, weekend, święto, nadgodziny), nieopłacane przerwy | ✅ |
+| Raporty i podsumowania czasu pracy | tydzień, miesiąc, rok, dowolny zakres; eksport CSV i wydruk/PDF | ✅ |
 | Synchronizacja z kalendarzem urządzenia | `.ics` teraz; kalendarz telefonu przez CalDAV w etapie 2; Google Calendar dwukierunkowo w etapie 3 | ✅ `.ics`, 2, 3 |
-| Udostępnianie grafiku partnerowi / rodzinie / współpracownikom | link tylko do odczytu albo subskrypcja `.ics`; nakładka grafiku partnera i wyszukiwarka „wspólne wolne” | 1 |
-| Widżety | karta „Grafik 14 dni” i chip zmiany na panelu (1); codzienne powiadomienie „Jutro: N 18–06” (1); od etapu 2 grafik jest w natywnym kalendarzu telefonu przez CalDAV, więc działają **widżety kalendarza telefonu**. Własny widżet z kolorami D/N/O wymagałby małej aplikacji Android (opcjonalnie później). | 1, 2 |
-| Kopia zapasowa i przywracanie, synchronizacja w chmurze | nocny backup bazy + eksport/import JSON; dane są na Twoim serwerze, więc telefon i komputer widzą to samo | 0–1 |
-| Personalizacja (kolory, motyw) | tokeny kolorów, tapeta, PL/EN | 0 |
+| Udostępnianie grafiku partnerowi / rodzinie / współpracownikom | link tylko do odczytu albo subskrypcja `.ics`; nakładka grafiku partnera i wyszukiwarka „wspólne wolne” | ✅ |
+| Widżety | karta „Grafik 14 dni” i chip zmiany na panelu; codzienne powiadomienie „Jutro: N 18–06”; od etapu 2 grafik jest w natywnym kalendarzu telefonu przez CalDAV, więc działają **widżety kalendarza telefonu**. Własny widżet z kolorami D/N/O wymagałby małej aplikacji Android (opcjonalnie później). | ✅ panel i „Jutro”; 2: widżety telefonu |
+| Kopia zapasowa i przywracanie, synchronizacja w chmurze | kopia bazy co dobę (+ drugie miejsce, np. OneDrive), przywracanie skryptem, eksport/import JSON; dane są na Twoim serwerze, więc telefon i komputer widzą to samo | ✅ |
+| Personalizacja (kolory, motyw) | tokeny kolorów, tapeta, PL/EN | ✅ |
 
 ### 2.2. Ponad My Shift Planner (elastyczność)
 
@@ -39,13 +39,13 @@ Lista funkcji My Shift Planner pochodzi z opisów aplikacji w App Store i Google
 | Poprawne godziny przy zmianie czasu (13 h / 11 h) | prawidłowe godziny i wypłata za nocki | ✅ |
 | Zmiana grafiku od daty bez psucia historii | przejście z 4 na 4 na 3 na 3 nie zmienia przeszłych miesięcy | ✅ |
 | Ostrzeżenie o odpoczynku < 11 h | „quick return” po zamianie | ✅ |
-| Inne godziny tylko na jeden dzień | „w piątek zostaję do 20:00” | 1 |
-| Godziny zależne od dnia tygodnia | np. sobota 08–16, a w tygodniu 06–18 w tym samym wzorcu | 1 |
-| Kilka zmian w dniu, zmiany dzielone | np. 06–10 i 16–20 | ✅ rdzeń (`ADD`), UI w 1 |
-| Część dnia urlopu (godziny) | wyjście wcześniej, wizyta lekarska | 1 |
-| Dyżur / gotowość (on-call) | liczony osobno w statystykach i stawkach | 1 |
-| Rejestr zamian | kto komu „wisi” zmianę | 1 |
-| Święta UK (Anglia i Walia) z gov.uk | dodatki świąteczne, oznaczenie w kalendarzu | 1 |
+| Inne godziny tylko na jeden dzień | „w piątek zostaję do 20:00” | ✅ |
+| Godziny zależne od dnia tygodnia | np. sobota 08–16, a w tygodniu 06–18 w tym samym wzorcu | ✅ |
+| Kilka zmian w dniu, zmiany dzielone | np. 06–10 i 16–20 | ✅ |
+| Część dnia urlopu (godziny) | wyjście wcześniej, wizyta lekarska | ✅ |
+| Dyżur / gotowość (on-call) | liczony osobno w statystykach i stawkach | ✅ |
+| Rejestr zamian | kto komu „wisi” zmianę | ✅ |
+| Święta UK (Anglia i Walia) z gov.uk | dodatki świąteczne, oznaczenie w kalendarzu (także święta polskie) | ✅ |
 | Import grafiku ze zdjęcia lub PDF z pracy | AI odczytuje tabelę, Ty zatwierdzasz podgląd | 5 |
 | Import z My Shift Planner | z kalendarza telefonu/Google z automatycznym rozpoznaniem wzorca, ze zrzutu ekranu albo ręcznie ([integracje](funkcje/16-konta-integracje.md#my-shift-planner)) | 3 |
 | Ustawianie grafiku głosem lub czatem | §7 | 5 |

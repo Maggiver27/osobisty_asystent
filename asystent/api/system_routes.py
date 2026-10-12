@@ -1,15 +1,16 @@
-"""Stan systemu, pogoda i dane pulpitu."""
+"""Stan systemu, pogoda, dane pulpitu i kopie zapasowe."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from .. import __version__
-from ..services import demo, settings
+from ..services import backups, demo, settings
 from .deps import get_db, require_session
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -45,3 +46,34 @@ def dashboard(db: Session = Depends(get_db)) -> dict:
     tz = settings.get(db, "location.timezone")
     today = datetime.now(ZoneInfo(tz)).date()
     return demo.dashboard(today, tz)
+
+
+@router.get("/backups", dependencies=[Depends(require_session)])
+def list_backups(request: Request, db: Session = Depends(get_db)) -> dict:
+    config = request.app.state.config
+    jobs = request.app.state.jobs
+    return {
+        "directory": str(config.backup_dir),
+        "copy_to": settings.get(db, "backup.copy_to"),
+        "keep": settings.get(db, "backup.keep"),
+        "last_error": jobs.last_backup_error,
+        "items": [b.as_dict() for b in backups.list_backups(config.backup_dir)],
+    }
+
+
+@router.post("/backups", dependencies=[Depends(require_session)])
+def backup_now(request: Request) -> dict:
+    config = request.app.state.config
+    try:
+        path = request.app.state.db.backup(config.backup_dir, "reczna")
+    except OSError as error:
+        raise HTTPException(500, f"kopia nie powiodła się: {error}") from error
+    return next(b.as_dict() for b in backups.list_backups(config.backup_dir) if b.path == path)
+
+
+@router.get("/backups/{name}", dependencies=[Depends(require_session)])
+def download_backup(name: str, request: Request) -> FileResponse:
+    path = backups.find(request.app.state.config.backup_dir, name)
+    if path is None:
+        raise HTTPException(404, "nie ma takiej kopii")
+    return FileResponse(path, media_type="application/vnd.sqlite3", filename=name)

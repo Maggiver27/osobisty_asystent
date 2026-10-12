@@ -1,4 +1,4 @@
-import { Copy, Download, Link2, Link2Off, Trash2 } from "lucide-react";
+import { Copy, Download, Link2, Link2Off, Trash2, Upload } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Choice, ErrorText, Field, Group } from "../../components/Form";
@@ -242,6 +242,7 @@ export function ShareExport({ calendar }: { calendar: ShiftCalendar }) {
             </button>
           </div>
           {copied && <p className="text-[12px] text-ok">{t("sh.share.copied")}</p>}
+          {["127.0.0.1", "localhost"].includes(window.location.hostname) && <p className="text-[12px] text-warm">{t("sh.share.localNote")}</p>}
           <button type="button" className="btn-ghost" onClick={() => actions.run(() => shiftApi.share(calendar.id, false))}>
             <Link2Off className="h-4 w-4" /> {t("sh.share.disable")}
           </button>
@@ -254,6 +255,52 @@ export function ShareExport({ calendar }: { calendar: ShiftCalendar }) {
       <a className="btn-ghost w-fit" href={`/api/shifts/calendars/${calendar.id}/export.ics`} download>
         <Download className="h-4 w-4" /> {t("sh.share.download")}
       </a>
+      <ErrorText>{actions.error}</ErrorText>
+    </div>
+  );
+}
+
+/** Eksport wszystkich grafików do pliku JSON i import z takiego pliku (dodaje grafiki; całość cofa jedno „Cofnij”). */
+export function ExportImport() {
+  const t = useT();
+  const actions = useShiftActions();
+  const [result, setResult] = useState<string | null>(null);
+
+  async function importFile(file: File) {
+    setResult(null);
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      actions.setError(t("sh.import.notJson"));
+      return;
+    }
+    const counts = await actions.run(() => shiftApi.importJson(data));
+    if (counts) setResult(t("sh.import.done", { calendars: counts.calendars, overrides: counts.overrides, notes: counts.notes }));
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[12.5px] text-text-dim">{t("sh.import.note")}</p>
+      <div className="flex flex-wrap gap-2">
+        <a className="btn-ghost" href="/api/shifts/export.json" download>
+          <Download className="h-4 w-4" /> {t("sh.import.export")}
+        </a>
+        <label className="btn-ghost cursor-pointer">
+          <Upload className="h-4 w-4" /> {t("sh.import.import")}
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void importFile(file);
+            }}
+          />
+        </label>
+      </div>
+      {result && <p className="text-[12.5px] text-ok">{result}</p>}
       <ErrorText>{actions.error}</ErrorText>
     </div>
   );

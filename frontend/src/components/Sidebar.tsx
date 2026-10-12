@@ -36,7 +36,7 @@ export function Sidebar({ name, onLogout }: { name: string; onLogout: () => void
       isActive ? "bg-accent/25 text-text shadow-[inset_0_0_0_1px_rgb(80_170_255/0.45)]" : "text-text-dim hover:bg-white/5 hover:text-text"
     }`;
   return (
-    <nav className="glass hidden w-[72px] shrink-0 flex-col items-center gap-1.5 rounded-none border-y-0 border-l-0 px-2 py-4 md:flex" aria-label="menu">
+    <nav className="glass hidden w-[72px] shrink-0 flex-col items-center gap-1.5 rounded-none border-y-0 border-l-0 px-2 py-4 md:flex print:hidden" aria-label="menu">
       {NAV.map(({ to, icon: Icon, label }) => (
         <NavLink key={to} to={to} end={to === "/"} className={item} title={t(label)} aria-label={t(label)}>
           <Icon className="h-[22px] w-[22px]" strokeWidth={1.7} />
@@ -62,7 +62,7 @@ export function BottomNav() {
   const t = useT();
   const items = [...NAV.slice(0, 4), { to: "/ustawienia", icon: Settings, label: "nav.settings" as TranslationKey }];
   return (
-    <nav className="glass fixed inset-x-0 bottom-0 z-20 flex justify-around rounded-none border-x-0 border-b-0 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),6px)] md:hidden">
+    <nav className="glass fixed inset-x-0 bottom-0 z-20 flex justify-around rounded-none border-x-0 border-b-0 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),6px)] md:hidden print:hidden">
       {items.map(({ to, icon: Icon, label }) => (
         <NavLink
           key={to}

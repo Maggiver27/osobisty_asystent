@@ -15,7 +15,7 @@ export function TopBar({ tz }: { tz: string }) {
   const WeatherIcon = weather?.available ? weatherIcon(weather.current.code, weather.current.is_day) : null;
 
   return (
-    <header className="flex items-center gap-4 px-4 pt-3 pb-2 md:gap-6 md:px-6">
+    <header className="flex items-center gap-4 px-4 pt-3 pb-2 md:gap-6 md:px-6 print:hidden">
       <Logo />
       <div className="hidden h-9 w-px bg-line md:block" />
       <div className="flex items-baseline gap-4">

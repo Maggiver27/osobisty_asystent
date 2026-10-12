@@ -219,3 +219,39 @@ def test_override_on_day_without_pattern(logged_in):
     cid = cal["id"]
     assert logged_in.post(f"/api/shifts/calendars/{cid}/overrides", json={"first": "2026-10-20", "code": "D"}).status_code == 200
     assert codes(logged_in, "2026-10-19", "2026-10-21", cid) == "ODO"
+
+
+def test_export_import_round_trip_and_undo(logged_in):
+    cal = setup_calendar(logged_in)
+    cid = cal["id"]
+    logged_in.post(f"/api/shifts/calendars/{cid}/overrides", json={"first": "2026-10-14", "last": "2026-10-15", "code": "U"})
+    logged_in.put(f"/api/shifts/calendars/{cid}/pay-rules", json={"valid_from": "2026-01-01", "base_rate": 13.5})
+    logged_in.put("/api/shifts/notes/2026-10-20", json={"text": "Dentysta", "reminder_time": "08:00"})
+    exported = logged_in.get("/api/shifts/export.json")
+    assert exported.status_code == 200 and "attachment" in exported.headers["content-disposition"]
+    data = exported.json()
+    assert data["format"] == "osobisty-asystent/grafik" and len(data["calendars"]) == 1
+    assert "id" not in data["calendars"][0] and "share_token" not in data["calendars"][0]
+
+    result = logged_in.post("/api/shifts/import.json", json=data).json()
+    assert result == {"calendars": 1, "overrides": 2, "notes": 0}  # notatka na ten dzień już jest
+    calendars = logged_in.get("/api/shifts/calendars").json()
+    assert [c["name"] for c in calendars] == ["Praca", "Praca (import)"]
+    imported = calendars[1]["id"]
+    assert codes(logged_in, "2026-10-14", "2026-10-17", imported) == "UUNN"
+    assert logged_in.get(f"/api/shifts/calendars/{imported}/pay-rules").json()[0]["base_rate"] == 13.5
+
+    group = logged_in.get("/api/shifts/history").json()[0]
+    assert group["summary"] == "Import grafiku z pliku"
+    logged_in.post(f"/api/shifts/history/{group['group_id']}/undo")
+    assert [c["name"] for c in logged_in.get("/api/shifts/calendars").json()] == ["Praca"]
+
+
+def test_import_rejects_bad_files(logged_in):
+    assert logged_in.post("/api/shifts/import.json", json={"format": "inny"}).status_code == 422
+    bad_pattern = {"format": "osobisty-asystent/grafik", "version": 1, "calendars": [{"name": "X", "types": [D], "rosters": [{"pattern": "2Z", "anchor": "2026-10-14", "valid_from": "2026-10-14"}]}]}
+    response = logged_in.post("/api/shifts/import.json", json=bad_pattern)
+    assert response.status_code == 422 and "Z" in response.json()["detail"]
+    broken = {"format": "osobisty-asystent/grafik", "version": 1, "calendars": [{"name": "X", "types": [{"name": "bez kodu"}]}]}
+    assert logged_in.post("/api/shifts/import.json", json=broken).status_code == 422
+    assert logged_in.get("/api/shifts/calendars").json() == []  # nic nie zostało zapisane w połowie

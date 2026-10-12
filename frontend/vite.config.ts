@@ -34,8 +34,13 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         runtimeCaching: [
           {
-            // Ostatnie znane dane, gdy serwer (komputer w domu) jest wyłączony.
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/auth"),
+            // Ostatnie znane dane, gdy serwer (komputer w domu) jest wyłączony. Bez logowania, kopii bazy
+            // i plików do pobrania (.ics, .csv, .json): te nie powinny leżeć w pamięci przeglądarki.
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith("/api/") &&
+              !url.pathname.startsWith("/api/auth") &&
+              !url.pathname.startsWith("/api/backups") &&
+              !/\.(ics|csv|json)$/.test(url.pathname),
             handler: "NetworkFirst",
             options: { cacheName: "api", networkTimeoutSeconds: 4, expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 } },
           },

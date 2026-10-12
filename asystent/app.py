@@ -14,6 +14,7 @@ from . import __version__
 from .api import auth_routes, notify_routes, settings_routes, shift_routes, system_routes
 from .config import Config
 from .db import Database
+from .services import jobs as background
 from .services.health import HealthService
 from .services.holidays import HolidayService
 from .services.notify import Notifier
@@ -37,7 +38,7 @@ def create_app(
         db.migrate(config.backup_dir)
         app.state.db = db
         app.state.health = HealthService(config, db)
-        jobs = asyncio.create_task(app.state.notifier.run(db, app.state.holidays)) if config.background_jobs else None
+        jobs = asyncio.create_task(background.run(config, db, app.state.holidays, app.state.notifier, app.state.jobs)) if config.background_jobs else None
         yield
         if jobs is not None:
             jobs.cancel()
@@ -50,6 +51,7 @@ def create_app(
     app.state.weather = weather or WeatherService(config.weather_url)
     app.state.holidays = holidays or HolidayService(config.data_dir / "holidays-uk.json")
     app.state.notifier = notifier or Notifier()
+    app.state.jobs = background.JobsStatus()
 
     @app.middleware("http")
     async def resync_notifications(request: Request, call_next):

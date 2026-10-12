@@ -71,3 +71,35 @@ test("grafik: kreator, malowanie urlopu, notatka dnia, cofnięcie z historii", a
   await expect(page.getByTestId("card-shifts")).not.toContainText("Nie masz jeszcze grafiku");
   expect(errors).toEqual([]);
 });
+
+test("grafik: rok, lista, eksport, kopia zapasowa i powiadomienia w ustawieniach", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await enter(page);
+  const headers = { "X-Asystent": "1" };
+  const calendars = await (await page.request.get("/api/shifts/calendars", { headers })).json();
+  if (calendars.length === 0) {
+    const types = [{ code: "D", name: "Dzień", kind: "work", start: "06:00", end: "18:00" }];
+    await page.request.post("/api/shifts/setup", { headers, data: { calendar: { name: "Mój grafik" }, types, pattern: "2D 2O", anchor: today } });
+  }
+
+  await page.goto("/grafik");
+  await page.getByRole("tab", { name: "Rok" }).click();
+  await expect(page.getByTestId("year-view").getByRole("button")).toHaveCount(12);
+  await page.getByTestId("year-view").getByRole("button").first().click();
+  await expect(page.getByTestId("month-title")).toContainText("Styczeń");
+
+  await page.getByRole("tab", { name: "Lista" }).click();
+  await expect(page.getByTestId("list-view").locator("li")).toHaveCount(31); // styczeń
+
+  await page.getByRole("tab", { name: "Ustawienia grafiku" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Pobierz plik", exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/^grafik-\d{8}\.json$/);
+
+  await page.goto("/ustawienia");
+  await expect(page.getByRole("heading", { name: "Powiadomienia na telefon" })).toBeVisible();
+  await page.getByRole("button", { name: "Zrób kopię teraz" }).click();
+  await expect(page.getByTestId("backups").locator("li").first()).toContainText("ręczna");
+  expect(errors).toEqual([]);
+});
