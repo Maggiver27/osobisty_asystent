@@ -35,7 +35,7 @@ Etapy odnoszą się do [planu budowy](../plan-budowy.md): **2** = własny kalend
 | KAL-28 | Przypomnienia | wiele na wydarzenie (push, panel, e-mail), domyślne per kalendarz i kategoria, drzemka | 2 |
 | KAL-29 | Załączniki | pliki i linki do dokumentów, maili, zadań | 2 / 7 |
 | KAL-30 | Miejsce, dojazd i bufory | adres z mapą (OpenStreetMap); szacowany czas dojazdu; automatyczne bloki dojazdu; „wyjdź teraz” z zapasem; bufor przed/po | 2 (bufory), 4 (dojazd) |
-| KAL-31 | Spotkania online | link Meet / Teams / Zoom rozpoznany z opisu lub dodany; przycisk „Dołącz” | 2 |
+| KAL-31 | Spotkania online | link Meet / Teams / Zoom rozpoznany z opisu; przycisk „Dołącz” (2); „dodaj Meet / Zoom / Teams” przy tworzeniu wydarzenia ([spotkania](08-spotkania.md), etap 3) | 2 / 3 |
 | KAL-32 | Odliczanie | „urlop za 12 dni” na pulpicie dla wybranych wydarzeń | 2 |
 | KAL-33 | Historia i kosz | historia zmian każdego wydarzenia z „Cofnij”; kosz 30 dni z przywracaniem | 2 |
 | KAL-34 | Zadania w kalendarzu | zadania z terminem widoczne w kalendarzu; przeciągnięcie zadania do siatki = blok czasu | 4 |

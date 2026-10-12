@@ -17,9 +17,14 @@
 
 | Źródło | Co | Jak | Etap |
 |---|---|---|---|
-| **Google** | Calendar (dwukierunkowo), Gmail, Tasks, Kontakty | oficjalne API, OAuth w trybie produkcyjnym | 3 (kalendarz), 4 (Tasks), 6 (Gmail), 7 (kontakty) |
-| **Microsoft / Outlook** | poczta, kalendarz (dwukierunkowo), To Do, kontakty | Microsoft Graph | 3, 4, 6, 7 |
-| **Todoist** | projekty, zadania, etykiety, ukończenia (dwukierunkowo) albo migracja | Todoist API v1 | 4 |
+| **Google** | Calendar (dwukierunkowo), Meet, Gmail, Tasks, Kontakty | oficjalne API, OAuth w trybie produkcyjnym | 3 (kalendarz), 4 (Tasks), 6 (Gmail), 7 (kontakty) |
+| **Microsoft / Outlook** | poczta, kalendarz (dwukierunkowo), Teams, To Do, kontakty | Microsoft Graph | 3, 4, 6, 7 |
+| **Aplikacje do zadań** | Todoist (API v1), Microsoft To Do, Google Tasks na start; TickTick, Trello, Notion, Asana i inne jako kolejne wtyczki; synchronizacja dwukierunkowa albo jednorazowa migracja | oficjalne API | 4 |
+| **Zadania w telefonie** | Twoje zadania w aplikacjach telefonu (Android: Tasks.org / jtx Board przez DAVx⁵; iPhone: Przypomnienia) | wbudowany serwer CalDAV (VTODO) | 4 |
+| **Google Meet** | tworzenie linku przy wydarzeniu; transkrypcje tam, gdzie konto je tworzy | Google Calendar API (+ Meet API) | 3, 7 |
+| **Zoom** | tworzenie, zmiana i usuwanie spotkań; nagrania i transkrypcje na planie z nagrywaniem w chmurze | własna aplikacja OAuth na Twoim koncie Zoom | 3, 7 |
+| **Microsoft Teams** | tworzenie spotkań (konto służbowe; prywatne do sprawdzenia) | Microsoft Graph | 3 |
+| **Inne wideo** | Webex, Jitsi, Whereby: rozpoznawanie linków i „Dołącz” | bez logowania | 3 |
 | **My Shift Planner** | import grafiku | patrz niżej | 3 |
 | **Proton** | poczta | patrz niżej | 6 |
 | **Inne poczty** | IMAP/SMTP | hasło aplikacji | 6 |
@@ -31,7 +36,7 @@
 | **Czat z telefonu** | rozmowa z asystentem | panel PWA; opcjonalnie bot Telegram | 5 |
 | **Pogoda** | prognoza do 14 dni | Open-Meteo (bez klucza) | 0 |
 | **Święta** | Anglia i Walia, Polska | gov.uk JSON, polski kalendarz liczony algorytmem | 1 |
-| **AI lokalne** | modele językowe | Ollama | 5 |
+| **AI lokalne** | modele językowe, embeddingi | Twoja istniejąca Ollama (wspólna z AEGIS) | 5 |
 | **AI w chmurze** (opcja) | Claude | Claude API | 5 |
 | **Sieć** | dostęp z telefonu | Tailscale | 0 |
 | **AEGIS** | Twój system | REST API + strumień zdarzeń + token | 0 (API), 9 (zdarzenia) |

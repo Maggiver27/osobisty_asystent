@@ -1,7 +1,7 @@
 # Plan budowy osobistego asystenta: całość
 
-Wersja 3 z 12.10.2026. Dokumenty powiązane:
-- **[opis wszystkich funkcji](funkcje/README.md)**: ok. 300 funkcji w 18 modułach,
+Wersja 3.1 z 12.10.2026. Dokumenty powiązane:
+- **[opis wszystkich funkcji](funkcje/README.md)**: ok. 360 funkcji w 18 modułach,
 - [specyfikacja grafiku](spec-shift-planner.md),
 - [ocena researchu](ocena-researchu.md),
 - mockup panelu [`design/panel-mockup.webp`](design/panel-mockup.webp).
@@ -11,8 +11,10 @@ Wersja 3 z 12.10.2026. Dokumenty powiązane:
 | Temat | Decyzja | Co z niej wynika |
 |---|---|---|
 | Serwer | stacjonarny komputer w domu, **Windows 11 Pro** | usługa Windows, autostart, BitLocker, DPAPI; alarmy działają także przy wyłączonym komputerze (§2.2) |
-| **AI** | **prywatne, lokalne** | modele działają na Twoim komputerze (Ollama) i nie kosztują nic za użycie; chmura (Claude) to opcja, którą możesz włączyć dla wybranych zadań, z limitem ([AI](funkcje/13-asystent-ai.md)) |
+| **AI** | **prywatne, lokalne**, na Twojej istniejącej Ollamie, **RTX 4060 Ti 16 GB** | 0 zł za użycie; modele wspólne z AEGIS; główny model klasy 11–14B + Whisper + embeddingi mieszczą się w 16 GB; chmura (Claude) to opcja z limitem ([AI](funkcje/13-asystent-ai.md)) |
 | **Kalendarz** | **własny, poziom enterprise** | Twój kalendarz jest źródłem prawdy, a Google i Outlook to tylko synchronizowane konta; telefon widzi go natywnie przez CalDAV ([kalendarz](funkcje/02-kalendarz.md)) |
+| **Zadania** | **własne, poziom enterprise jak kalendarz** | zadania + projekty (Gantt, zależności, ścieżka krytyczna), GTD, nawyki, cele, automatyzacje, zadania w telefonie przez CalDAV; Todoist, To Do, Google Tasks i inne to tylko wtyczki importu/synchronizacji ([zadania](funkcje/04-zadania-projekty.md)) |
+| **Spotkania wideo** | **Zoom, Google Meet, Teams** | „Dołącz” jednym kliknięciem, tworzenie spotkań przy wydarzeniu, transkrypcje z chmury albo lokalnie ([spotkania](funkcje/08-spotkania.md)) |
 | Aplikacje, z których korzystasz | Google Calendar (czasem), My Shift Planner, Todoist | Google i Todoist dwukierunkowo na okres przejściowy; import grafiku z My Shift Planner; asystent ma je docelowo zastąpić |
 | Poczta | Gmail, Outlook, Proton (darmowy) + kolejne | jedna skrzynka; Proton przez ręczne przekazywanie albo Bridge po przejściu na płatny plan ([integracje](funkcje/16-konta-integracje.md#proton)) |
 | Ustawienia | wszystko robisz sam | zasada „nic na sztywno”, historia i „Cofnij” wszędzie |
@@ -41,12 +43,13 @@ Wersja 3 z 12.10.2026. Dokumenty powiązane:
   │  ├ serwer CalDAV/CardDAV (kalendarz i kontakty w telefonie)│
   │  ├ synchronizacja kont w tle (APScheduler)                │
   │  └ SQLite ── nocny, szyfrowany backup                     │
-  │ Ollama (lokalne AI) · Whisper/Piper (głos, lokalnie)      │
+  │ Ollama (istniejąca, wspólna z AEGIS) · Whisper/Piper (głos)│
   │ Panel: przeglądarka → później okno Tauri                  │
   └──────────────┬──────────────────────────────┬────────────┘
                  │ Tailscale (prywatna sieć)    │ internet
    Telefon: PWA (offline 60 dni) + kalendarz    ├ Google, Microsoft Graph, Todoist
    telefonu przez CalDAV (widżety) + ntfy       ├ ntfy (push), Open-Meteo, gov.uk
+                                                ├ Zoom API, Google Meet, Microsoft Teams
                                                 └ Claude API (tylko jeśli włączysz)
 ```
 
@@ -55,7 +58,7 @@ Wersja 3 z 12.10.2026. Dokumenty powiązane:
 | Backend | Python 3.12+, FastAPI, Pydantic, SQLite (WAL) + migracje, APScheduler |
 | Frontend | React + TypeScript + Vite + Tailwind, SSE (na żywo), PWA |
 | Kalendarz | model zgodny z iCalendar; biblioteki `python-dateutil`, `recurring-ical-events`; serwer CalDAV (wbudowany lub Radicale) |
-| AI | **Ollama lokalnie** (np. Bielik 11B, polski model); opcjonalnie Claude API |
+| AI | **Twoja istniejąca Ollama**, RTX 4060 Ti 16 GB; kandydaci: Bielik 11B, Qwen 3 14B, Gemma 3 12B; opcjonalnie Claude API |
 | Głos | faster-whisper (rozpoznawanie mowy) + Piper (synteza), lokalnie |
 | Telefon | PWA + natywny kalendarz przez CalDAV (Android: DAVx⁵) + ntfy |
 | Okno desktop | Tauri (WebView2 wbudowany w Windows 11) |
@@ -92,11 +95,11 @@ Szczegóły każdego modułu są w **[docs/funkcje](funkcje/README.md)**. W skr�
 | [Pulpit](funkcje/01-pulpit.md) | panel z mockupu + chip zmiany + karta „Grafik 14 dni”, konfigurowalne karty, Ctrl+K, szybkie dodawanie | 0 → 8 |
 | [Grafik](spec-shift-planner.md) | wszystko z My Shift Planner + elastyczność, import z My Shift Planner | 1, 3 |
 | [Kalendarz](funkcje/02-kalendarz.md) | własny kalendarz: wszystkie widoki, pełna cykliczność, cykle wg grafiku, przypomnienia, dojazd, zaproszenia, szukanie terminu, statystyki, udostępnianie, CalDAV w telefonie, Google/Outlook dwukierunkowo | 2, 3 |
-| [Zadania](funkcje/04-zadania-projekty.md) | poziom Todoist +: szybkie dodawanie, projekty, filtry, powtarzanie wg grafiku, nawyki, Todoist dwukierunkowo | 4 |
+| [Zadania i projekty](funkcje/04-zadania-projekty.md) | własny system na poziomie enterprise: pełny model zadania, energia i kontekst, powtarzanie wg grafiku, GTD, cele, projekty z Gantt i ścieżką krytyczną, 9 widoków, automatyzacje, zadania w telefonie, wtyczki (Todoist, To Do, Google Tasks…) | 4 |
 | [Planer](funkcje/05-planer.md) | jak Motion/Reclaim, ale wokół zmian i snu po nocce | 4 |
 | [Poczta](funkcje/06-poczta.md) | jedna skrzynka, filtr bez AI, klasyfikacja, szkice, cofnij wysłanie, follow-upy | 6 |
 | [Zobowiązania](funkcje/07-zobowiazania.md) | Moje / Czekam na / Follow-upy z cytatami źródeł | 6 |
-| [Spotkania](funkcje/08-spotkania.md) | karta Next Meeting, przygotowanie, agenda, notatki, ustalenia | 3, 7 |
+| [Spotkania i wideo](funkcje/08-spotkania.md) | Zoom, Meet, Teams: „Dołącz”, tworzenie spotkań, transkrypcje (chmura lub lokalnie), przygotowanie, agenda, ustalenia | 3, 7 |
 | [Kontakty](funkcje/09-kontakty.md) · [Notatki i dokumenty](funkcje/10-notatki-dokumenty.md) | scalone osoby, notatki, OCR, wyszukiwanie po wszystkim | 7 |
 | [Briefing](funkcje/11-briefing-proaktywnosc.md) · [Powiadomienia](funkcje/12-powiadomienia.md) | briefing względem zmiany, wykrywacze, cisza na zmianie i we śnie | 1, 5 |
 | [Asystent AI](funkcje/13-asystent-ai.md) | lokalny i prywatny, polecenia → podgląd → zatwierdzenie | 5 |
@@ -122,11 +125,11 @@ Każdy etap kończy się PR-em: testy, zrzuty ekranu, opis. Ty oglądasz efekt i
 | **0. Fundament** | szkielet backendu i panelu (dane demo), zegar, pogoda, statusy, logowanie (hasło + passkey), ustawienia z historią, `install.ps1` + usługa Windows, Tailscale + PWA, API z `/docs` | panel na komputerze i telefonie wygląda jak mockup, a asystent sam wstaje po restarcie |
 | **1. Grafik** | pełny My Shift Planner + elastyczność ([spec §2](spec-shift-planner.md)), alarmy ntfy z wyprzedzeniem, „Jutro: …”, wypłata, raporty, święta UK, udostępnianie, backup, offline w telefonie, grafik w 5 miejscach panelu | cała lista ze spec §2.1 ma ✅, a Twój grafik jest wpisany przez Ciebie |
 | **2. Kalendarz własny** | wszystkie widoki, wydarzenia, pełna cykliczność, cykle wg grafiku, przypomnienia, szablony, kategorie, kolizje, statystyki, udostępnianie, subskrypcje `.ics`, **CalDAV w telefonie (z widżetami)**, Ctrl+K i szybkie dodawanie | wydarzenie dodane w telefonie jest w panelu i odwrotnie; seria z wyjątkiem przechodzi zmianę czasu i eksport bez zmian |
-| **3. Integracje kalendarzy** | ekran „Konta”, **Google Calendar dwukierunkowo**, Outlook dwukierunkowo, CalDAV (iCloud itd.), odpowiedzi na zaproszenia, **import grafiku z My Shift Planner** (rozpoznanie wzorca), karta Next Meeting | po 100 cyklach synchronizacji zero duplikatów; wzorzec z My Shift Planner rozpoznany poprawnie |
-| **4. Zadania i planer** | zadania na poziomie Todoist +, **Todoist dwukierunkowo** (lub migracja), Google Tasks / To Do, nawyki, planer (dostępność, auto-planowanie, Smart Planning z „Apply”), szukanie terminu | zadanie z Todoist jest w asystencie i odwrotnie; planer nigdy nie planuje na zmianie ani we śnie |
-| **5. Asystent AI** | **lokalne AI (Ollama)** dobrane testem na Twoim sprzęcie, czat, polecenia → podgląd → zatwierdzenie, uprawnienia, dziennik, briefing względem zmiany, pełne powiadomienia, grafik czatem i ze zdjęcia, opcjonalna chmura z limitem | ≥ 95% poprawnych podglądów poleceń w testach; w trybie lokalnym zero ruchu do AI w chmurze |
+| **3. Integracje kalendarzy i wideo** | ekran „Konta”, **Google Calendar dwukierunkowo**, Outlook dwukierunkowo, CalDAV (iCloud itd.), odpowiedzi na zaproszenia, **import grafiku z My Shift Planner** (rozpoznanie wzorca), karta Next Meeting, **Zoom / Meet / Teams: „Dołącz” i tworzenie spotkań** | po 100 cyklach synchronizacji zero duplikatów; wzorzec z My Shift Planner rozpoznany poprawnie |
+| **4. Zadania, projekty i planer** | własny system zadań i projektów na poziomie enterprise (widoki, Gantt, automatyzacje, GTD, nawyki, cele), **zadania w telefonie (CalDAV)**, wtyczki Todoist / To Do / Google Tasks (synchronizacja albo migracja), planer (dostępność, auto-planowanie, Smart Planning z „Apply”), szukanie terminu | zadanie z telefonu i z Todoist jest w asystencie i odwrotnie, bez duplikatów; planer nigdy nie planuje na zmianie ani we śnie |
+| **5. Asystent AI** | **lokalne AI na Twojej Ollamie** (wspólnej z AEGIS), model dobrany testem na RTX 4060 Ti 16 GB, czat, polecenia → podgląd → zatwierdzenie, uprawnienia, dziennik, briefing względem zmiany, pełne powiadomienia, grafik czatem i ze zdjęcia, opcjonalna chmura z limitem | ≥ 95% poprawnych podglądów poleceń w testach; w trybie lokalnym zero ruchu do AI w chmurze |
 | **6. Poczta i zobowiązania** | Gmail, Outlook, IMAP, Proton (opcja A/B), jedna skrzynka, filtr bez AI, klasyfikacja lokalna, zobowiązania, szkice → zatwierdzenie, cofnij wysłanie, testy prompt injection | żaden mail nie wychodzi bez zgody; złośliwy mail niczego nie uruchamia |
-| **7. Spotkania, kontakty, notatki** | przygotowanie i ustalenia spotkań, transkrypcja lokalna za zgodą, scalone kontakty (CardDAV), notatki, dokumenty, OCR, wyszukiwanie po wszystkim | „co obiecałem Jamesowi?” zwraca odpowiedź ze źródłami z różnych kont |
+| **7. Spotkania, kontakty, notatki** | przygotowanie i ustalenia spotkań, transkrypcje z Zoom/Meet albo lokalnie za zgodą, scalone kontakty (CardDAV), notatki, dokumenty, OCR, wyszukiwanie po wszystkim | „co obiecałem Jamesowi?” zwraca odpowiedź ze źródłami z różnych kont |
 | **8. Głos, pamięć, okno desktop** | mikrofon PL/EN lokalnie, pamięć z edycją, okno Tauri bez ramki jak na mockupie, zasobnik | rozmowa głosowa obsługuje kontekst; każdy zapamiętany fakt da się zobaczyć i usunąć |
 | **9. Utwardzenie i dodatki** | przegląd bezpieczeństwa, test przywracania, przycisk „Aktualizuj”, strumień zdarzeń i dokumentacja dla AEGIS, opcjonalna strona rezerwacji (jak Calendly) | odtworzenie z kopii nie dubluje działań; masz instrukcję podłączenia AEGIS |
 
@@ -168,4 +171,6 @@ Kolejność jest celowa:
 | Złośliwy mail | treść = dane, uprawnienia, zatwierdzenia, testy |
 
 ## 8. Czego jeszcze potrzebuję
-**Parametry komputera:** karta graficzna (model i ilość pamięci VRAM), RAM, procesor. Od tego zależy, który lokalny model AI wybierzemy (etap 5). Do etapów 0–4 nie jest to potrzebne. Szybko sprawdzisz to w Windows: *Ustawienia → System → Informacje* (RAM, procesor) oraz *Menedżer zadań → Wydajność → GPU* (karta i „Dedykowana pamięć GPU”).
+Nic, żeby zacząć etapy 0–4. Przed etapem 5 (AI) przydadzą się:
+- wynik `ollama list` (jakie modele już masz, żeby nie dublować tych z AEGIS),
+- ilość RAM w komputerze (*Ustawienia → System → Informacje*).

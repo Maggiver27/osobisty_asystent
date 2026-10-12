@@ -29,16 +29,37 @@ To był koszt trybu **Chmura** przy założeniu, że model w chmurze czyta **ka�
 
 Abonament Claude w aplikacji nie obejmuje użycia przez API przez własne programy, więc to byłby osobny koszt. W trybie **Lokalnym** ten koszt znika.
 
-### Jaki sprzęt na lokalne AI
-Lokalne modele najlepiej działają na karcie graficznej (liczy się jej pamięć, VRAM):
+### Twój sprzęt: RTX 4060 Ti 16 GB + Ollama, której już używasz
 
-| Twój komputer | Co działa lokalnie |
+Asystent **podłącza się do Twojej istniejącej Ollamy** (`localhost:11434`). Nie instaluje drugiej i korzysta z tych samych modeli co AEGIS.
+
+**Budżet pamięci karty (16 GB)** przy wszystkim naraz:
+
+| Element | Pamięć karty (ok.) |
 |---|---|
-| bez karty graficznej, 16–32 GB RAM | małe modele: klasyfikacja maili w tle i proste polecenia; rozmowa wolna (kilka–kilkanaście sekund na odpowiedź) |
-| karta z 8–12 GB VRAM | **Bielik 11B** (polski model, wersja v3 z 2026, w kwantyzacji 4-bit) albo podobne: polecenia, klasyfikacja, szkice, briefing, płynna rozmowa |
-| karta z 16–24 GB VRAM | do tego większe modele ogólne (klasa 20–30B): lepsze rozumowanie, długie dokumenty, lokalny odczyt zdjęć grafiku |
+| główny model językowy klasy 11–14B (4–6 bit) | 8–10 GB |
+| rozpoznawanie mowy Whisper (int8) | 1,5–3 GB |
+| model do wyszukiwania znaczeniowego (embeddingi, np. bge-m3) | ok. 1–1,5 GB |
+| zapas na kontekst rozmowy | ok. 2 GB |
 
-Konkretny model dobiorę **testem na Twoim sprzęcie** (jakość po polsku, szybkość) na początku etapu 5. Modele wymieniasz w ustawieniach jednym kliknięciem, bo cała reszta systemu od nich nie zależy.
+**Kandydaci do testu na Twojej karcie** (etap 5, wybór na podstawie wyników po polsku i szybkości):
+
+| Model | Za | Przeciw |
+|---|---|---|
+| Bielik 11B v3 | najlepszy polski, własny polski tokenizer (2026) | słabszy w rozumowaniu niż większe modele ogólne |
+| Qwen 3 14B | mocne rozumowanie i narzędzia, ok. 9 GB w Q4 | polski dobry, ale nie natywny |
+| Gemma 3 12B | wielojęzyczny, **rozumie obrazy** (zdjęcie grafiku) | |
+| gpt-oss 20B | najlepsze rozumowanie, jakie mieści 16 GB | zajmuje prawie całą kartę, więc nie razem z Whisperem ani modelem AEGIS |
+
+Prawdopodobny układ: jeden główny model wspólny z AEGIS (bez przeładowywania), Whisper i mały model do embeddingów. Ostateczną decyzję podejmie test.
+
+**Współdzielenie z AEGIS:**
+- jeden wspólny model, kiedy się da, bo przełączanie modeli trwa kilka sekund;
+- zadania w tle asystenta (np. klasyfikacja maili) mają niski priorytet i ruszają, gdy karta jest wolna;
+- ustawienia Ollamy (`OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_KEEP_ALIVE`) uzgodnimy tak, żeby AEGIS nie tracił szybkości;
+- na panelu widać, który model jest załadowany i czy karta jest zajęta.
+
+Modele wymieniasz w ustawieniach jednym kliknięciem, bo cała reszta systemu od nich nie zależy.
 
 ## Funkcje
 
@@ -58,6 +79,8 @@ Konkretny model dobiorę **testem na Twoim sprzęcie** (jakość po polsku, szyb
 | AI-12 | Dziennik | każde działanie AI z wejściem, wynikiem i decyzją widoczne w Aktywności asystenta |
 | AI-13 | Testy jakości | zestaw ok. 200 poleceń i maili po polsku i angielsku, uruchamiany przy każdej zmianie modelu lub instrukcji |
 | AI-14 | Bez internetu | w trybie lokalnym asystent działa także bez internetu (poza synchronizacją kont) |
+| AI-15 | Wspólna Ollama z AEGIS | korzysta z Twojej istniejącej Ollamy i modeli; zadania w tle o niskim priorytecie; status karty i modelu na panelu |
+| AI-16 | Wybór modelu per zadanie | np. Bielik do polskich maili, Gemma 3 do zdjęć, większy model do „zaplanuj mi tydzień” |
 
 ## Bezpieczeństwo
 - AI nie ma bezpośredniego dostępu do kont. Proponuje działania, które sprawdza kod i zatwierdzasz Ty.
