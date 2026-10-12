@@ -70,13 +70,15 @@ jobs:
         run: .\scripts\windows\install.ps1
       - name: Panel i API odpowiadają
         shell: powershell
+        # Kroki inline zapisywane są bez BOM, a PowerShell 5.1 czyta je wtedy jako cp1252
+        # („ł” = C5 82, a 0x82 to dla niego cudzysłów). Dlatego teksty w tym kroku są bez polskich liter.
         run: |
           $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/
           if ($page.Content -notmatch 'Osobisty asystent') { throw 'brak panelu' }
           $live = Invoke-RestMethod http://127.0.0.1:8765/api/health/live
-          if (-not $live.ok) { throw 'API nie działa' }
-          if ((Get-Service OsobistyAsystent).StartType -ne 'Automatic') { throw 'usługa nie startuje automatycznie' }
-          if (-not (Test-Path "$env:PUBLIC\Desktop\Osobisty asystent.lnk")) { throw 'brak skrótu' }
+          if (-not $live.ok) { throw 'API nie dziala' }
+          if ((Get-Service OsobistyAsystent).StartType -ne 'Automatic') { throw 'usluga nie startuje automatycznie' }
+          if (-not (Test-Path "$env:PUBLIC\Desktop\Osobisty asystent.lnk")) { throw 'brak skrotu' }
       - name: Aktualizacja
         shell: powershell
         run: .\scripts\windows\update.ps1 -NoPull
