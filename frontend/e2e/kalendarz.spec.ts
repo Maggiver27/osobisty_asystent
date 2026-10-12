@@ -141,5 +141,36 @@ test("kalendarz: skróty, N dni, pogoda, bufory, filtr kategorii, statystyki, li
   expect(feed).toContain("SUMMARY:Zajęty");
   expect(feed).not.toContain(title);
   expect(feed).not.toContain("Klinika");
+
+  // Odliczanie widać na pulpicie.
+  const inTenDays = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  await page.request.post("/api/calendar/events", { headers, data: { summary: "Urlop e2e", start: inTenDays, all_day: true, countdown: true } });
+  await page.goto("/");
+  await expect(page.getByTestId("countdowns")).toContainText(/Urlop e2e · za (9|10) dni/);
+  expect(errors).toEqual([]);
+});
+
+test("paleta poleceń: Ctrl+K dodaje wydarzenie i przechodzi do modułu", async ({ page, isMobile }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await enter(page);
+  const open = async () => {
+    if (isMobile) await page.getByRole("button", { name: "Polecenia" }).click();
+    else await page.keyboard.press("Control+k");
+    await expect(page.getByTestId("command-palette")).toBeVisible();
+  };
+  const title = `Paleta ${info.project.name}`;
+  await open();
+  await page.getByTestId("command-palette").getByRole("textbox").fill(`jutro 7:00 ${title}`);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("palette-preview")).toContainText(title);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/kalendarz$/);
+  await expect(page.getByTestId("time-grid").getByRole("button", { name: title })).toBeVisible();
+
+  await open();
+  await page.getByTestId("command-palette").getByRole("textbox").fill("graf");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/grafik$/);
   expect(errors).toEqual([]);
 });

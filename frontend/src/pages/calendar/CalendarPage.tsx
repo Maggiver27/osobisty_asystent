@@ -1,6 +1,6 @@
 import { BarChart3, CalendarPlus, ChevronLeft, ChevronRight, Hourglass, Keyboard, Search, Settings2, Sparkles, Tags } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { ErrorText } from "../../components/Form";
 import { Modal } from "../../components/Modal";
@@ -66,7 +66,8 @@ export function CalendarPage({ settings }: { settings: Settings }) {
   const today = dayKey(now, tz);
   const narrow = typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches;
   const [view, setView] = useState<ViewKind>(() => rememberedView(narrow ? "day" : settings["calendar.default_view"]));
-  const [anchor, setAnchor] = useState<Day>(today);
+  const [params, setParams] = useSearchParams();
+  const [anchor, setAnchor] = useState<Day>(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get("data") ?? "") ? params.get("data")! : today));
   const [target, setTarget] = useState<EditorTarget | null>(null);
   const [scopeAsk, setScopeAsk] = useState<{ resolve: (s: Scope | null) => void; deleting: boolean } | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -84,6 +85,15 @@ export function CalendarPage({ settings }: { settings: Settings }) {
       // bez pamięci przeglądarki widok wraca do domyślnego po odświeżeniu
     }
   }, [view]);
+
+  // Skok do daty z adresu (/kalendarz?data=RRRR-MM-DD), np. z palety Ctrl+K.
+  useEffect(() => {
+    const day = params.get("data");
+    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      setAnchor(day);
+      setParams({}, { replace: true });
+    }
+  }, [params]);
 
   useEffect(() => {
     try {

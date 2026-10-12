@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { CommandPalette } from "./components/CommandPalette";
 import { MicButton } from "./components/MicButton";
 import { BottomNav, Sidebar } from "./components/Sidebar";
 import { Loading } from "./components/States";
@@ -92,6 +93,7 @@ function AuthenticatedApp() {
         </div>
         <BottomNav />
         <MicButton />
+        <CommandPalette tz={s["location.timezone"]} />
       </BrowserRouter>
     </LangProvider>
   );

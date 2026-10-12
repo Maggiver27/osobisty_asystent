@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Hourglass, Sparkles } from "lucide-react";
 
 import { ActivityCard } from "../cards/ActivityCard";
 import { AgendaCard } from "../cards/AgendaCard";
@@ -15,7 +15,7 @@ import { useDashboard } from "../lib/queries";
 import { ShiftStatus } from "../components/ShiftChip";
 import { addDays } from "../lib/days";
 import { dayKey } from "../lib/format";
-import { useView } from "../lib/calendar";
+import { useCountdowns, useView } from "../lib/calendar";
 import { useCalendars, useSchedule } from "../lib/shifts";
 import type { AgendaItem, CardId, Dashboard, Settings } from "../lib/types";
 import { useNow } from "../lib/useNow";
@@ -43,6 +43,22 @@ function useTodayEvents(now: Date, tz: string): AgendaItem[] {
     .map((o) => ({ start: new Date(o.start).toISOString(), end: new Date(o.end).toISOString(), title: o.summary, subtitle: o.location, color: o.color, video: /meet\.google|zoom\.us|teams\.microsoft/.test(o.url + o.description) ? o.url : undefined }));
 }
 
+/** Odliczanie z kalendarza („Urlop · za 12 dni”) dla wydarzeń z włączoną opcją odliczania. */
+function CountdownChips() {
+  const t = useT();
+  const items = useCountdowns().data ?? [];
+  if (!items.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5" data-testid="countdowns">
+      {items.slice(0, 3).map((c) => (
+        <span key={c.id} className="chip gap-1 border-line text-text-dim normal-case">
+          <Hourglass className="h-3 w-3" /> {c.summary} · {c.days === 0 ? t("common.today") : t("cal.inDays", { n: c.days })}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function DashboardPage({ settings }: { settings: Settings }) {
   const t = useT();
   const dashboard = useDashboard();
@@ -56,7 +72,20 @@ export function DashboardPage({ settings }: { settings: Settings }) {
   const data = dashboard.data;
 
   const render: Record<CardId, (d: Dashboard) => React.ReactNode> = {
-    briefing: (d) => <BriefingCard data={d.briefing} name={settings["profile.name"]} now={now} tz={tz} shift={<ShiftStatus className="mt-2 text-[13.5px]" tz={tz} now={now} />} />,
+    briefing: (d) => (
+      <BriefingCard
+        data={d.briefing}
+        name={settings["profile.name"]}
+        now={now}
+        tz={tz}
+        shift={
+          <>
+            <ShiftStatus className="mt-2 text-[13.5px]" tz={tz} now={now} />
+            <CountdownChips />
+          </>
+        }
+      />
+    ),
     agenda: (d) => (
       // Prawdziwe wydarzenia i zmiany; przykładowe pozycje tylko, dopóki nie masz nic swojego.
       <AgendaCard items={(calendarToday.length || shiftsToday.length ? [...shiftsToday, ...calendarToday] : d.agenda).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))} now={now} tz={tz} />

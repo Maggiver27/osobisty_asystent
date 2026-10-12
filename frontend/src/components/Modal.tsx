@@ -1,21 +1,26 @@
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /** Okno dialogowe: na komputerze na środku, na telefonie od dołu ekranu. Esc i kliknięcie obok zamykają. */
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // Element, z którego otwarto okno (zapamiętany przed autoFocus pól w środku), dostaje fokus po zamknięciu.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
+  // Tylko przy otwarciu: rodzic przekazuje zwykle nową funkcję onClose przy każdym renderze,
+  // a ponowne ustawianie fokusu zabierałoby go z pola, w którym właśnie piszesz.
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      previous?.focus?.();
+      opener?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/60 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

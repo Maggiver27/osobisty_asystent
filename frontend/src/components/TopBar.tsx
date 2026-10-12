@@ -1,8 +1,11 @@
+import { Search } from "lucide-react";
+
 import { useLang, useT } from "../lib/i18n";
 import { formatLongDate, formatTime } from "../lib/format";
 import { useWeather } from "../lib/queries";
 import { useNow } from "../lib/useNow";
 import { weatherIcon, weatherLabel } from "../lib/weather";
+import { PALETTE_EVENT } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { ShiftChip } from "./ShiftChip";
 import { StatusPills } from "./StatusPills";
@@ -38,6 +41,9 @@ export function TopBar({ tz }: { tz: string }) {
         )}
       </div>
       <div className="ml-auto flex items-center gap-3">
+        <button type="button" className="icon-btn" aria-label={t("palette.title")} title={`${t("palette.title")} (Ctrl+K)`} onClick={() => window.dispatchEvent(new Event(PALETTE_EVENT))}>
+          <Search className="h-4 w-4" />
+        </button>
         <ShiftChip tz={tz} now={now} />
         <StatusPills />
       </div>
