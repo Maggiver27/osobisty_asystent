@@ -13,6 +13,9 @@ dependencies = [
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "httpx>=0.27",
+    # Kalendarz: serie wydarzeń (RFC 5545) i pliki .ics / CalDAV.
+    "python-dateutil>=2.9",
+    "icalendar>=6.1",
     # Windows nie ma systemowej bazy stref czasowych IANA, zoneinfo bierze ją z pakietu tzdata.
     "tzdata; sys_platform == 'win32'",
 ]

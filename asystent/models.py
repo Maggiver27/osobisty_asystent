@@ -240,3 +240,111 @@ class ScheduledNotification(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+# --- Kalendarz (etap 2) -------------------------------------------------------------------------
+
+
+class Calendar(Base):
+    """Kalendarz wydarzeń: własny albo subskrypcja .ics. Grafik zmian ma osobne tabele (shift_*)."""
+
+    __tablename__ = "calendars"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    color: Mapped[str] = mapped_column(String(20), default="#2f80ed")
+    kind: Mapped[str] = mapped_column(String(20), default="local")  # local | subscription
+    visible: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    timezone: Mapped[str] = mapped_column(String(60), default="Europe/London")  # strefa nowych wydarzeń
+    default_reminders: Mapped[list] = mapped_column(JSON, default=list)  # minuty przed początkiem
+    description: Mapped[str] = mapped_column(Text, default="")
+    share_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    caldav: Mapped[bool] = mapped_column(Boolean, default=True)  # widoczny w kalendarzu telefonu
+    source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # subskrypcja
+    refresh_minutes: Mapped[int] = mapped_column(Integer, default=360)
+    last_refresh: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sync_token: Mapped[int] = mapped_column(Integer, default=1)  # rośnie przy każdej zmianie (CalDAV)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class EventCategory(Base):
+    __tablename__ = "event_categories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    color: Mapped[str] = mapped_column(String(20), default="#38bdf8")
+    icon: Mapped[str] = mapped_column(String(30), default="")
+
+
+class EventTemplate(Base):
+    """Szablon wydarzenia, np. „Siłownia 1,5 h, kategoria Zdrowie, przypomnienie 30 min”."""
+
+    __tablename__ = "event_templates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class Event(Base):
+    """Wydarzenie zgodne z iCalendar. Wyjątek w serii to osobny wiersz z parent_id i recurrence_id.
+
+    Czasy są zapisane lokalnie (jak w DTSTART;TZID=...), a first_utc/last_utc służą tylko do szybkiego
+    wyszukiwania zakresu (last_utc = NULL oznacza serię bez końca).
+    """
+
+    __tablename__ = "events"
+    __table_args__ = (UniqueConstraint("calendar_id", "uid", "recurrence_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendar_id: Mapped[int] = mapped_column(ForeignKey("calendars.id", ondelete="CASCADE"), index=True)
+    uid: Mapped[str] = mapped_column(String(255), index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=True, index=True)
+    recurrence_id: Mapped[str] = mapped_column(String(19), default="")  # pierwotny początek wystąpienia (lokalnie)
+    dav_name: Mapped[str | None] = mapped_column(String(255), nullable=True)  # nazwa zasobu w CalDAV
+    summary: Mapped[str] = mapped_column(String(500), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    location: Mapped[str] = mapped_column(String(500), default="")
+    url: Mapped[str] = mapped_column(String(1000), default="")
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("event_categories.id", ondelete="SET NULL"), nullable=True)
+    color: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="confirmed")  # confirmed | tentative | cancelled
+    busy: Mapped[str] = mapped_column(String(20), default="busy")  # busy | free | oof
+    privacy: Mapped[str] = mapped_column(String(20), default="default")  # default | public | private
+    all_day: Mapped[bool] = mapped_column(Boolean, default=False)
+    start_local: Mapped[str] = mapped_column(String(19))  # 2026-10-14T09:00:00 albo 2026-10-14
+    end_local: Mapped[str] = mapped_column(String(19))
+    tz: Mapped[str] = mapped_column(String(60), default="")
+    end_tz: Mapped[str] = mapped_column(String(60), default="")  # pusta = jak tz
+    rrule: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rdates: Mapped[list] = mapped_column(JSON, default=list)
+    exdates: Mapped[list] = mapped_column(JSON, default=list)
+    shift_rule: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # cykl zależny od grafiku
+    reminders: Mapped[list] = mapped_column(JSON, default=list)  # [{"minutes": 30}]
+    attendees: Mapped[list] = mapped_column(JSON, default=list)
+    links: Mapped[list] = mapped_column(JSON, default=list)
+    countdown: Mapped[bool] = mapped_column(Boolean, default=False)
+    buffer_before: Mapped[int] = mapped_column(Integer, default=0)
+    buffer_after: Mapped[int] = mapped_column(Integer, default=0)
+    extra: Mapped[dict] = mapped_column(JSON, default=dict)  # nieznane właściwości iCalendar (X-...)
+    first_utc: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    last_utc: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    sequence: Mapped[int] = mapped_column(Integer, default=0)
+    changed_token: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+
+
+class EventTombstone(Base):
+    """Ślad po trwale usuniętym wydarzeniu: telefon (CalDAV sync) musi się dowiedzieć, że ma je skasować."""
+
+    __tablename__ = "event_tombstones"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendar_id: Mapped[int] = mapped_column(ForeignKey("calendars.id", ondelete="CASCADE"), index=True)
+    dav_name: Mapped[str] = mapped_column(String(255))
+    token: Mapped[int] = mapped_column(Integer, index=True)
+    deleted_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
