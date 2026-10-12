@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "osobisty-asystent"
+version = "0.1.0"
+description = "Osobisty asystent: grafik zmianowy, kalendarz, zadania"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "httpx>=0.27",
+    # Kalendarz: serie wydarzeń (RFC 5545) i pliki .ics / CalDAV.
+    "python-dateutil>=2.9",
+    "icalendar>=6.1",
+    # Asystent: opcjonalny tryb hybryda/chmura (Claude) – bez klucza API nic nie wysyła.
+    "anthropic>=1.0",
+    # Windows nie ma systemowej bazy stref czasowych IANA, zoneinfo bierze ją z pakietu tzdata.
+    "tzdata; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "caldav>=1.4"]  # caldav: prawdziwy klient w testach serwera CalDAV
+
+[project.scripts]
+asystent = "asystent.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["asystent*", "shift_planner*"]
+
+[tool.setuptools.package-data]
+asystent = ["migrations/script.py.mako"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
