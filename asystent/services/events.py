@@ -568,6 +568,8 @@ def _new_uid() -> str:
 def _store(db: Session, changes: Changes, values: dict, **extra) -> Event:
     now = utcnow()
     event = Event(**values, **extra, created_at=now, updated_at=now, first_utc=now)
+    if event.parent_id is None and not event.dav_name:
+        event.dav_name = dav_name(event)  # stała nazwa zasobu w CalDAV
     derive(db, event)
     event.changed_token = _bump(db, event.calendar_id)
     return changes.create("cal.event", event)

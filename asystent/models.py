@@ -348,3 +348,16 @@ class EventTombstone(Base):
     dav_name: Mapped[str] = mapped_column(String(255))
     token: Mapped[int] = mapped_column(Integer, index=True)
     deleted_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class AppPassword(Base):
+    """Hasło aplikacji (np. dla kalendarza w telefonie przez CalDAV). Osobne od hasła do panelu, do odwołania."""
+
+    __tablename__ = "app_passwords"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(60))
+    password_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_ip: Mapped[str] = mapped_column(String(64), default="")
