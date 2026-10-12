@@ -3,6 +3,8 @@ odliczanie i subskrypcje .ics."""
 
 from __future__ import annotations
 
+import csv
+import io
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -161,6 +163,46 @@ def stats(db: Session, start: datetime, end: datetime) -> dict:
         "by_calendar": [{"id": cid, "name": cals[cid].name, "color": cals[cid].color, "minutes": m} for cid, m in sorted(by_calendar.items(), key=lambda x: -x[1]) if cid in cals],
         "by_weekday": by_weekday,
     }
+
+
+CSV_HEADER = ["Kalendarz", "Tytuł", "Początek", "Koniec", "Cały dzień", "Miejsce", "Kategoria", "Status", "Zajętość", "Opis", "Link"]
+
+
+def _cell(value) -> str:
+    """Excel nie wykona formuły z cudzego zaproszenia: komórki zaczynające się od =+-@ dostają apostrof."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def events_csv(db: Session, start: datetime, end: datetime, calendar_ids: list[int] | None = None) -> str:
+    """Wystąpienia z zakresu jako CSV (UTF-8 z BOM, żeby Excel dobrze pokazał polskie litery)."""
+    zone = ZoneInfo(settings.get(db, "location.timezone"))
+    cals = {c.id: c for c in events.calendars(db)}
+    categories = {c.id: c for c in db.scalars(select(EventCategory))}
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(CSV_HEADER)
+    for occ in events.occurrences(db, start, end, calendar_ids):
+        event = occ.event
+        if event.all_day:
+            first, last = occ.start.isoformat(), (occ.end - timedelta(days=1)).isoformat()
+        else:
+            first, last = (moment.astimezone(zone).strftime("%Y-%m-%d %H:%M") for moment in (occ.start, occ.end))
+        category = categories.get(event.category_id) if event.category_id else None
+        writer.writerow([
+            _cell(cals[event.calendar_id].name if event.calendar_id in cals else ""),
+            _cell(event.summary),
+            first,
+            last,
+            "tak" if event.all_day else "nie",
+            _cell(event.location),
+            _cell(category.name if category else ""),
+            event.status,
+            event.busy,
+            _cell(event.description),
+            _cell(event.url),
+        ])
+    return "\ufeff" + buffer.getvalue()
 
 
 def countdowns(db: Session, now: datetime | None = None) -> list[dict]:

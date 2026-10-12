@@ -17,6 +17,7 @@ export type CalendarRow = {
   default_reminders: number[];
   description: string;
   share_token: string | null;
+  share_mode: "details" | "busy";
   caldav: boolean;
   source_url: string | null;
   refresh_minutes: number;
@@ -127,6 +128,8 @@ export type Template = { id: number; name: string; data: Partial<EventInput> & {
 export type HistoryEntry = { group_id: string; summary: string; source: string; at: string; undone: boolean; changes: number };
 export type QuickPreview = { event: Partial<EventInput>; recognized: { type: string; text: string }[]; tags: string[]; problems: string[] };
 export type SearchHit = { id: number; calendar_id: number; summary: string; location: string; start: string; end: string; all_day: boolean; recurring: boolean; next: string | null };
+export type StatsSlice = { id: number | null; name: string | null; color: string | null; minutes: number };
+export type Stats = { total_minutes: number; by_category: StatsSlice[]; by_calendar: StatsSlice[]; by_weekday: number[] };
 export type CountdownItem = { id: number; summary: string; start: string; days: number; all_day: boolean };
 export type CaldavInfo = {
   url: string;
@@ -158,6 +161,9 @@ export const useCalHistory = () => useQuery({ queryKey: ["cal", "history"], quer
 export const useTrash = () =>
   useQuery({ queryKey: ["cal", "trash"], queryFn: () => api<{ id: number; summary: string; start: string; calendar_id: number; deleted_at: string }[]>(`${C}/trash`) });
 export const useCaldavInfo = () => useQuery({ queryKey: ["cal", "caldav"], queryFn: () => api<CaldavInfo>("/api/caldav/info") });
+export const useStats = (start: string, end: string, enabled = true) =>
+  useQuery({ queryKey: ["cal", "stats", start, end], queryFn: () => api<Stats>(`${C}/stats?${new URLSearchParams({ start, end })}`), enabled });
+export const csvUrl = (start: string, end: string) => `${C}/export.csv?${new URLSearchParams({ start, end })}`;
 export const useSearch = (q: string) =>
   useQuery({ queryKey: ["cal", "search", q], queryFn: () => api<SearchHit[]>(`${C}/search?${new URLSearchParams({ q })}`), enabled: q.trim().length >= 2 });
 

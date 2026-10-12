@@ -25,6 +25,7 @@ export type Settings = {
   "calendar.show_shifts": boolean;
   "calendar.holidays": ("england-and-wales" | "poland")[];
   "calendar.week_numbers": boolean;
+  "calendar.days_count": number;
   "backup.keep": number;
   "backup.copy_to": string;
 };

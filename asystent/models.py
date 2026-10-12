@@ -260,6 +260,7 @@ class Calendar(Base):
     default_reminders: Mapped[list] = mapped_column(JSON, default=list)  # minuty przed początkiem
     description: Mapped[str] = mapped_column(Text, default="")
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    share_mode: Mapped[str] = mapped_column(String(10), default="details")  # details | busy (link pokazuje tylko „zajęty”)
     caldav: Mapped[bool] = mapped_column(Boolean, default=True)  # widoczny w kalendarzu telefonu
     source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # subskrypcja
     refresh_minutes: Mapped[int] = mapped_column(Integer, default=360)

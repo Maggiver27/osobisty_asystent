@@ -1,5 +1,5 @@
-import { CalendarPlus, ChevronLeft, ChevronRight, Hourglass, Search, Settings2, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { BarChart3, CalendarPlus, ChevronLeft, ChevronRight, Hourglass, Keyboard, Search, Settings2, Sparkles, Tags } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { ErrorText } from "../../components/Form";
@@ -12,6 +12,7 @@ import {
   occurrenceKey,
   useCalActions,
   useCalendarsList,
+  useCategories,
   useCountdowns,
   useSearch,
   useView,
@@ -20,18 +21,32 @@ import {
   type Occurrence,
   type QuickPreview,
   type Scope,
+  type ViewData,
 } from "../../lib/calendar";
 import { addDays, addMonths, dayLabel, monthGrid, monthStart, sameMonth, type Day } from "../../lib/days";
 import { useLang, useT, type TranslationKey } from "../../lib/i18n";
 import { useUpdateSettings } from "../../lib/queries";
 import type { Settings } from "../../lib/types";
 import { useNow } from "../../lib/useNow";
+import { useDailyWeather } from "./DayWeather";
 import { EventEditor, type EditorTarget } from "./EventEditor";
 import { AgendaList, MonthCalendar, YearCalendar } from "./OtherViews";
+import { StatsDialog } from "./StatsDialog";
 import { TimeGrid, type Draft } from "./TimeGrid";
-import { step, viewRange, VIEWS, visibleDays, type ViewKind } from "./util";
+import { clampDays, step, viewRange, VIEWS, visibleDays, type ViewKind } from "./util";
 
 const VIEW_KEY = "asystent.kalendarz.widok";
+const HIDDEN_KEY = "asystent.kalendarz.ukryteKategorie";
+const SHORTCUT_VIEWS: Record<string, ViewKind> = { d: "day", x: "3days", w: "week", r: "workweek", m: "month", y: "year", a: "agenda" };
+
+function rememberedHidden(): Set<number> {
+  try {
+    const value = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
+    return new Set(Array.isArray(value) ? value.filter((x) => typeof x === "number") : []);
+  } catch {
+    return new Set();
+  }
+}
 
 function rememberedView(fallback: ViewKind): ViewKind {
   try {
@@ -54,8 +69,13 @@ export function CalendarPage({ settings }: { settings: Settings }) {
   const [anchor, setAnchor] = useState<Day>(today);
   const [target, setTarget] = useState<EditorTarget | null>(null);
   const [scopeAsk, setScopeAsk] = useState<{ resolve: (s: Scope | null) => void; deleting: boolean } | null>(null);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [hidden, setHidden] = useState<Set<number>>(rememberedHidden);
   const calendars = useCalendarsList();
   const actions = useCalActions();
+  const updateSettings = useUpdateSettings();
+  const weather = useDailyWeather();
+  const count = clampDays(settings["calendar.days_count"] ?? 3);
 
   useEffect(() => {
     try {
@@ -65,9 +85,45 @@ export function CalendarPage({ settings }: { settings: Settings }) {
     }
   }, [view]);
 
-  const days = visibleDays(view, anchor, startsOn);
-  const [from, to] = viewRange(view, anchor, startsOn);
-  const data = useView(from, to, calendars.isSuccess);
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden]));
+    } catch {
+      // filtr wraca do „wszystkie” po odświeżeniu
+    }
+  }, [hidden]);
+
+  const days = visibleDays(view, anchor, startsOn, count);
+  const [from, to] = viewRange(view, anchor, startsOn, count);
+  const raw = useView(from, to, calendars.isSuccess);
+  // Filtr kategorii działa na widoku (0 = bez kategorii); kolizje liczy serwer dla wszystkich wydarzeń.
+  const viewData = useMemo<ViewData | undefined>(
+    () => (raw.data && hidden.size ? { ...raw.data, events: raw.data.events.filter((o) => !hidden.has(o.category_id ?? 0)) } : raw.data),
+    [raw.data, hidden],
+  );
+  const data = { data: viewData };
+
+  // Skróty klawiszowe (jak w Google Calendar); nie działają w polach tekstowych i przy otwartym oknie.
+  const blocked = Boolean(target || scopeAsk || statsOpen);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (blocked || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (key === "t") setAnchor(today);
+      else if (key === "ArrowLeft" || key === "k") setAnchor((a) => step(view, a, -1, count));
+      else if (key === "ArrowRight" || key === "j") setAnchor((a) => step(view, a, 1, count));
+      else if (SHORTCUT_VIEWS[key]) setView(SHORTCUT_VIEWS[key]);
+      else if (key === "n" || key === "c") setTarget({ kind: "new", draft: { start: `${anchor}T09:00:00`, end: `${anchor}T10:00:00`, all_day: false } });
+      else if (key === "/") document.getElementById("cal-search")?.focus();
+      else if (key === "s") setStatsOpen(true);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [blocked, view, anchor, today, count]);
 
   if (calendars.isPending) return <Loading />;
   if (calendars.isError) return <ErrorBox onRetry={() => calendars.refetch()} />;
@@ -132,6 +188,7 @@ export function CalendarPage({ settings }: { settings: Settings }) {
       <aside className="hidden w-[230px] shrink-0 flex-col gap-3 overflow-y-auto xl:flex print:hidden">
         <MiniMonth anchor={anchor} today={today} startsOn={startsOn} onPick={(d) => setAnchor(d)} />
         <CalendarLayers settings={settings} />
+        <CategoryFilter hidden={hidden} onChange={setHidden} />
         <Countdowns />
       </aside>
 
@@ -140,10 +197,10 @@ export function CalendarPage({ settings }: { settings: Settings }) {
           <button type="button" className="btn-ghost px-3 py-1.5 text-[12.5px]" onClick={() => setAnchor(today)}>
             {t("common.today")}
           </button>
-          <button type="button" className="icon-btn" aria-label={t("cal.prev")} onClick={() => setAnchor(step(view, anchor, -1))}>
+          <button type="button" className="icon-btn" aria-label={t("cal.prev")} onClick={() => setAnchor(step(view, anchor, -1, count))}>
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <button type="button" className="icon-btn" aria-label={t("cal.next")} onClick={() => setAnchor(step(view, anchor, 1))}>
+          <button type="button" className="icon-btn" aria-label={t("cal.next")} onClick={() => setAnchor(step(view, anchor, 1, count))}>
             <ChevronRight className="h-4 w-4" />
           </button>
           <h1 className="min-w-0 truncate font-display text-[20px] font-light tracking-wide" data-testid="calendar-title">
@@ -154,13 +211,34 @@ export function CalendarPage({ settings }: { settings: Settings }) {
             <select className="input w-auto py-1.5 text-[12.5px]" aria-label={t("cal.view")} value={view} onChange={(e) => setView(e.target.value as ViewKind)}>
               {VIEWS.map((v) => (
                 <option key={v} value={v}>
-                  {t(`cal.view.${v}` as TranslationKey)}
+                  {v === "3days" ? t("cal.view.ndays", { n: count }) : t(`cal.view.${v}` as TranslationKey)}
                 </option>
               ))}
             </select>
+            {view === "3days" && (
+              <input
+                className="input w-[64px] py-1.5 text-[12.5px]"
+                type="number"
+                min={2}
+                max={14}
+                aria-label={t("cal.daysCount")}
+                title={t("cal.daysCount")}
+                value={count}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (n >= 2 && n <= 14 && n !== count) updateSettings.mutate({ "calendar.days_count": n });
+                }}
+              />
+            )}
             <button type="button" className="btn-primary px-3 py-1.5 text-[12.5px]" onClick={() => create({ start: `${anchor}T09:00:00`, end: `${anchor}T10:00:00`, allDay: false })}>
               <CalendarPlus className="h-4 w-4" /> {t("cal.newEvent")}
             </button>
+            <button type="button" className="icon-btn" aria-label={t("cal.stats")} title={`${t("cal.stats")} (S)`} onClick={() => setStatsOpen(true)}>
+              <BarChart3 className="h-4 w-4" />
+            </button>
+            <span className="icon-btn hidden cursor-help md:inline-flex" tabIndex={0} aria-label={`${t("cal.shortcuts")}: ${t("cal.shortcuts.list")}`} title={t("cal.shortcuts.list")}>
+              <Keyboard className="h-4 w-4" />
+            </span>
             <Link to="/kalendarz/ustawienia" className="icon-btn" aria-label={t("cal.settings")} title={t("cal.settings")}>
               <Settings2 className="h-4 w-4" />
             </Link>
@@ -177,6 +255,7 @@ export function CalendarPage({ settings }: { settings: Settings }) {
             secondTz={settings["calendar.second_timezone"] || undefined}
             today={today}
             now={now}
+            weather={weather}
             onCreate={create}
             onOpen={open}
             onMove={move}
@@ -191,6 +270,7 @@ export function CalendarPage({ settings }: { settings: Settings }) {
             tz={tz}
             today={today}
             weekNumbers={settings["calendar.week_numbers"]}
+            weather={weather}
             onOpen={open}
             onCreateDay={(day) => create({ start: `${day}T09:00:00`, end: `${day}T10:00:00`, allDay: false })}
             onDayClick={(day) => (setAnchor(day), setView("day"))}
@@ -215,6 +295,7 @@ export function CalendarPage({ settings }: { settings: Settings }) {
           pending={actions.pending}
         />
       )}
+      {statsOpen && <StatsDialog from={from} to={to} onClose={() => setStatsOpen(false)} />}
       {scopeAsk && (
         <Modal title={scopeAsk.deleting ? t("cal.scope.deleteTitle") : t("cal.scope.title")} onClose={() => (scopeAsk.resolve(null), setScopeAsk(null))}>
           <div className="flex flex-col gap-2" data-testid="scope-dialog">
@@ -305,6 +386,38 @@ function CalendarLayers({ settings }: { settings: Settings }) {
           {t("cal.layer.holidays")}
         </label>
       </div>
+    </div>
+  );
+}
+
+function CategoryFilter({ hidden, onChange }: { hidden: Set<number>; onChange: (next: Set<number>) => void }) {
+  const t = useT();
+  const categories = useCategories().data ?? [];
+  if (!categories.length) return null;
+  const toggle = (id: number, show: boolean) => {
+    const next = new Set(hidden);
+    if (show) next.delete(id);
+    else next.add(id);
+    onChange(next);
+  };
+  return (
+    <div className="glass space-y-2 p-3" data-testid="category-filter">
+      <h2 className="card-title flex items-center gap-1.5">
+        <Tags className="h-3.5 w-3.5" /> {t("cal.filter")}
+      </h2>
+      {[...categories, { id: 0, name: t("cal.noCategory"), color: "#64748b", icon: "" }].map((c) => (
+        <label key={c.id} className="flex cursor-pointer items-center gap-2 text-[13px]">
+          <input type="checkbox" className="h-4 w-4" style={{ accentColor: c.color }} checked={!hidden.has(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} />
+          <span className="truncate">
+            {c.icon} {c.name}
+          </span>
+        </label>
+      ))}
+      {hidden.size > 0 && (
+        <button type="button" className="text-[12px] text-glow hover:underline" onClick={() => onChange(new Set())}>
+          {t("cal.filter.all")}
+        </button>
+      )}
     </div>
   );
 }
@@ -426,6 +539,7 @@ function SearchBox({ tz, onPick }: { tz: string; onPick: (day: Day) => void }) {
       <div className="flex items-center gap-1.5 rounded-lg border border-line bg-ink-850/70 px-2">
         <Search className="h-3.5 w-3.5 text-text-dim" />
         <input
+          id="cal-search"
           className="w-36 bg-transparent py-1.5 text-[12.5px] outline-none placeholder:text-text-mute md:w-48"
           placeholder={t("cal.search")}
           aria-label={t("cal.search")}

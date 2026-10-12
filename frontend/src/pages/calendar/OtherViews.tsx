@@ -7,6 +7,7 @@ import { occurrenceKey, toLocal, zoned, type Occurrence, type ViewData } from ".
 import { addDays, dayLabel, diffDays, monthGrid, sameMonth, type Day } from "../../lib/days";
 import { useLang, useT } from "../../lib/i18n";
 import { readableOn } from "../shifts/common";
+import { DayWeather, type DailyWeather } from "./DayWeather";
 import { coversDay, isoWeek } from "./util";
 
 function occursOn(o: Occurrence, day: Day, tz: string): boolean {
@@ -49,13 +50,14 @@ type MonthProps = {
   tz: string;
   today: Day;
   weekNumbers: boolean;
+  weather: DailyWeather;
   onOpen: (occ: Occurrence) => void;
   onCreateDay: (day: Day) => void;
   onDayClick: (day: Day) => void;
   onMoveDays: (occ: Occurrence, days: number) => void;
 };
 
-export function MonthCalendar({ month, days, data, tz, today, weekNumbers, onOpen, onCreateDay, onDayClick, onMoveDays }: MonthProps) {
+export function MonthCalendar({ month, days, data, tz, today, weekNumbers, weather, onOpen, onCreateDay, onDayClick, onMoveDays }: MonthProps) {
   const lang = useLang();
   const t = useT();
   const [over, setOver] = useState<Day | null>(null);
@@ -118,6 +120,9 @@ export function MonthCalendar({ month, days, data, tz, today, weekNumbers, onOpe
                       </span>
                     ))}
                     {holiday && <span className="truncate text-[10px] text-warm">{lang === "pl" ? holiday.name_pl : holiday.name_en}</span>}
+                    <span className="ml-auto">
+                      <DayWeather day={day} weather={weather} compact={!sameMonth(day, month)} />
+                    </span>
                   </div>
                   {list.slice(0, 3).map((o) => (
                     <Chip key={occurrenceKey(o)} occ={o} tz={tz} onOpen={() => onOpen(o)} draggable conflict={Boolean(data?.conflicts[occurrenceKey(o)])} />

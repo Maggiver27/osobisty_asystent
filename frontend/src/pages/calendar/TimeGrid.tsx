@@ -5,6 +5,7 @@ import { readableOn } from "../shifts/common";
 import { instantFor, localString, occurrenceKey, zoned, type Occurrence, type ViewData } from "../../lib/calendar";
 import { addDays, dayLabel, type Day } from "../../lib/days";
 import { useLang, useT } from "../../lib/i18n";
+import { DayWeather, type DailyWeather } from "./DayWeather";
 import { coversDay, layoutDay, segmentFor, snap } from "./util";
 
 const HOUR = 48; // px na godzinę
@@ -19,6 +20,7 @@ type Props = {
   secondTz?: string;
   today: Day;
   now: Date;
+  weather: DailyWeather;
   onCreate: (draft: Draft) => void;
   onOpen: (occ: Occurrence) => void;
   onMove: (occ: Occurrence, start: string, end: string) => void;
@@ -30,7 +32,7 @@ type Drag =
   | { kind: "move"; occ: Occurrence; grabOffset: number; day: Day; start: number; length: number; moved: boolean }
   | { kind: "resize"; occ: Occurrence; day: Day; start: number; end: number };
 
-export function TimeGrid({ days, data, tz, secondTz, today, now, onCreate, onOpen, onMove, onDayClick }: Props) {
+export function TimeGrid({ days, data, tz, secondTz, today, now, weather, onCreate, onOpen, onMove, onDayClick }: Props) {
   const lang = useLang();
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<Map<Day, HTMLDivElement>>(new Map());
@@ -152,12 +154,17 @@ export function TimeGrid({ days, data, tz, secondTz, today, now, onCreate, onOpe
         <div className="grid" style={colTemplate}>
           {days.map((day) => (
             <div key={day} className="min-w-0 border-l border-line/60 px-1.5 py-1.5">
+              <div className="flex items-start justify-between gap-1">
               <button type="button" onClick={() => onDayClick(day)} className={`flex text-left ${days.length > 3 ? "flex-col items-start sm:flex-row sm:items-baseline sm:gap-1.5" : "items-baseline gap-1.5"}`}>
                 {/* Wąski ekran i wiele dni: sama litera dnia nad numerem, żeby nagłówki się nie nakładały. */}
                 <span className={`text-[11px] text-text-dim uppercase ${days.length > 3 ? "hidden sm:inline" : ""}`}>{dayLabel(day, lang, { weekday: "short" })}</span>
                 {days.length > 3 && <span className="text-[11px] text-text-dim uppercase sm:hidden">{dayLabel(day, lang, { weekday: "narrow" })}</span>}
                 <span className={`text-[17px] tabular-nums ${day === today ? "rounded-full bg-accent px-1.5 font-semibold text-white" : ""}`}>{Number(day.slice(8))}</span>
               </button>
+              <span className={days.length > 7 ? "hidden lg:inline-flex" : days.length > 3 ? "hidden sm:inline-flex" : "inline-flex"}>
+                <DayWeather day={day} weather={weather} compact={days.length > 7} />
+              </span>
+              </div>
               <div className="mt-1 space-y-0.5">
                 {holidays(day).map((h) => (
                   <div key={h.region + h.name_en} className="truncate rounded px-1 text-[10.5px] text-warm" title={lang === "pl" ? h.name_pl : h.name_en}>
@@ -296,6 +303,31 @@ function DayColumn({ day, data, tz, isToday, nowMinutes, drag, register, onPoint
           <span className="absolute right-1 bottom-0.5 text-[9.5px] text-violet/80">{t("cal.sleep")}</span>
         </div>
       ))}
+      {segments.flatMap((seg) => {
+        // Bufor przed i po (dojazd, przygotowanie): kreskowany pas w kolumnie wydarzenia.
+        const width = 100 / seg.cols;
+        const pos = { left: `calc(${seg.col * width}% + 1px)`, width: `calc(${width}% - 3px)` };
+        const hatch = `repeating-linear-gradient(45deg, ${seg.occ.color}55 0 4px, transparent 4px 8px)`;
+        const bands = [];
+        if (seg.occ.buffer_before > 0 && !seg.continuesBefore) {
+          const top = Math.max(0, seg.start - seg.occ.buffer_before);
+          bands.push({ key: "before", top, height: seg.start - top });
+        }
+        if (seg.occ.buffer_after > 0 && !seg.continuesAfter) {
+          bands.push({ key: "after", top: seg.end, height: Math.min(1440, seg.end + seg.occ.buffer_after) - seg.end });
+        }
+        return bands
+          .filter((b) => b.height > 0)
+          .map((b) => (
+            <div
+              key={`${occurrenceKey(seg.occ)}-${day}-${b.key}`}
+              data-testid="event-buffer"
+              className="pointer-events-none absolute rounded-sm"
+              style={{ ...pos, top: b.top * MIN, height: b.height * MIN, background: hatch }}
+              title={`${t("cal.buffer")}: ${b.height} min`}
+            />
+          ));
+      })}
       {segments.map((seg) => {
         const key = occurrenceKey(seg.occ);
         const conflict = (data?.conflicts ?? {})[key];

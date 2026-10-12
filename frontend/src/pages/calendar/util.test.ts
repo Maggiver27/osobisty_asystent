@@ -11,6 +11,10 @@ describe("widoki kalendarza", () => {
     expect(viewRange("month", "2026-10-14", "monday")).toEqual(["2026-09-28", "2026-11-09"]);
     expect(viewRange("year", "2026-10-14", "monday")).toEqual(["2026-01-01", "2027-01-01"]);
     expect(step("3days", "2026-10-14", -1)).toBe("2026-10-11");
+    expect(visibleDays("3days", "2026-10-14", "monday", 5)).toHaveLength(5);
+    expect(viewRange("3days", "2026-10-14", "monday", 14)).toEqual(["2026-10-14", "2026-10-28"]);
+    expect(step("3days", "2026-10-14", 1, 10)).toBe("2026-10-24");
+    expect(visibleDays("3days", "2026-10-14", "monday", 40)).toHaveLength(14);
     expect(step("month", "2026-01-31", 1)).toBe("2026-02-01");
   });
 

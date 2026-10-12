@@ -64,3 +64,15 @@ export function ErrorText({ children }: { children: ReactNode }) {
     </p>
   );
 }
+
+/** Lista stref IANA do podpowiedzi (przeglądarka zna je wszystkie; starsze: tylko wpisywanie). */
+export function TimezoneOptions({ id }: { id: string }) {
+  const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  return (
+    <datalist id={id}>
+      {zones.map((z) => (
+        <option key={z} value={z} />
+      ))}
+    </datalist>
+  );
+}

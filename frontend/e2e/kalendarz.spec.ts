@@ -73,8 +73,73 @@ test("kalendarz: ustawienia – nowy kalendarz, hasło dla telefonu, historia", 
   const calendar = `Rodzina ${info.project.name}`;
   await page.getByLabel("Nowy kalendarz").fill(calendar);
   await page.getByRole("button", { name: "Dodaj" }).first().click();
-  await expect(page.locator(`input[value="${calendar}"]`)).toBeVisible();
+  await expect(page.locator(`input[aria-label="Nazwa"][value="${calendar}"]`)).toBeVisible();
   await page.getByRole("button", { name: "Utwórz hasło aplikacji" }).click();
   await expect(page.getByTestId("app-password")).toContainText(/[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}/);
   await expect(page.getByTestId("calendar-history")).toContainText(`Nowy kalendarz: ${calendar}`);
+});
+
+test("kalendarz: skróty, N dni, pogoda, bufory, filtr kategorii, statystyki, link tylko zajętość", async ({ page, isMobile }, info) => {
+  test.skip(isMobile, "skróty klawiszowe i panel boczny są na komputerze");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await enter(page);
+  const headers = { "X-Asystent": "1" };
+  const category = await (await page.request.post("/api/calendar/categories", { headers, data: { name: "Zdrowie e2e", color: "#22c55e" } })).json();
+  const title = `Fizjo ${info.project.name}`;
+  const created = await page.request.post("/api/calendar/events", {
+    headers,
+    data: { summary: title, start: `${today}T10:00:00`, end: `${today}T11:00:00`, category_id: category.id, buffer_before: 30, location: "Klinika" },
+  });
+  expect(created.ok()).toBeTruthy();
+
+  await page.goto("/kalendarz");
+  const view = page.getByRole("combobox", { name: "Widok" });
+  await expect(page.getByTestId("calendar-title")).toBeVisible();
+  await page.keyboard.press("t");
+  await page.keyboard.press("x");
+  await expect(view).toHaveValue("3days");
+  await page.getByLabel("Liczba dni").fill("5");
+  await expect(view.locator("option:checked")).toHaveText("5 dni");
+  await expect(page.getByTestId("time-grid").getByRole("button", { name: title })).toBeVisible();
+  await expect(page.getByTestId("event-buffer").first()).toBeVisible();
+
+  // Filtr kategorii chowa wydarzenie, „Pokaż wszystkie” przywraca.
+  const filter = page.getByTestId("category-filter");
+  await filter.getByLabel("Zdrowie e2e").uncheck();
+  await expect(page.getByTestId("time-grid").getByRole("button", { name: title })).toBeHidden();
+  await filter.getByRole("button", { name: "Pokaż wszystkie" }).click();
+  await expect(page.getByTestId("time-grid").getByRole("button", { name: title })).toBeVisible();
+
+  await page.keyboard.press("m");
+  await expect(page.getByTestId("month-view")).toBeVisible();
+  await page.keyboard.press("d");
+  await expect(view).toHaveValue("day");
+  await page.keyboard.press("/");
+  await expect(page.getByLabel("Szukaj w kalendarzu")).toBeFocused();
+  await page.getByLabel("Szukaj w kalendarzu").blur();
+
+  // Statystyki czasu i eksport CSV dla zakresu widoku.
+  await page.keyboard.press("s");
+  const stats = page.getByTestId("stats-dialog");
+  await expect(stats.getByTestId("stats-total")).toContainText("h");
+  await expect(stats).toContainText("Zdrowie e2e");
+  const csv = await page.request.get((await stats.getByRole("link", { name: "Eksport CSV" }).getAttribute("href"))!);
+  expect(await csv.text()).toContain(title);
+  await page.keyboard.press("Escape");
+  await expect(stats).toBeHidden();
+
+  // Link .ics w trybie „tylko zajętość” nie zdradza tytułu ani miejsca.
+  const calendarId = (await (await page.request.get("/api/calendar/calendars")).json())[0].id;
+  await page.goto("/kalendarz/ustawienia");
+  const row = page.getByTestId(`calendar-${calendarId}`);
+  await row.getByRole("button", { name: "Link tylko do odczytu" }).click();
+  await row.getByRole("button", { name: "Tylko zajętość" }).click();
+  await expect(row.getByRole("button", { name: "Tylko zajętość" })).toHaveAttribute("aria-pressed", "true");
+  const link = await row.getByLabel("Link do kalendarza").inputValue();
+  const feed = await (await page.request.get(link)).text();
+  expect(feed).toContain("SUMMARY:Zajęty");
+  expect(feed).not.toContain(title);
+  expect(feed).not.toContain("Klinika");
+  expect(errors).toEqual([]);
 });

@@ -10,13 +10,18 @@ export function weekStart(day: Day, startsOn: "monday" | "sunday"): Day {
   return addDays(day, -offset);
 }
 
+/** Widok „N dni” (id „3days” zostaje dla zgodności z zapisanymi ustawieniami): 2–14 dni od wybranego. */
+export function clampDays(count: number): number {
+  return Math.max(2, Math.min(14, Math.round(count) || 3));
+}
+
 /** Dni widoczne w widoku (dla siatki godzinowej) albo zakres do pobrania (miesiąc, rok, agenda). */
-export function visibleDays(view: ViewKind, anchor: Day, startsOn: "monday" | "sunday"): Day[] {
+export function visibleDays(view: ViewKind, anchor: Day, startsOn: "monday" | "sunday", count = 3): Day[] {
   switch (view) {
     case "day":
       return [anchor];
     case "3days":
-      return [0, 1, 2].map((i) => addDays(anchor, i));
+      return Array.from({ length: clampDays(count) }, (_, i) => addDays(anchor, i));
     case "week":
       return Array.from({ length: 7 }, (_, i) => addDays(weekStart(anchor, startsOn), i));
     case "workweek":
@@ -33,19 +38,19 @@ export function visibleDays(view: ViewKind, anchor: Day, startsOn: "monday" | "s
 }
 
 /** Zakres zapytania [od, do) jako daty. */
-export function viewRange(view: ViewKind, anchor: Day, startsOn: "monday" | "sunday"): [Day, Day] {
-  const days = visibleDays(view, anchor, startsOn);
+export function viewRange(view: ViewKind, anchor: Day, startsOn: "monday" | "sunday", count = 3): [Day, Day] {
+  const days = visibleDays(view, anchor, startsOn, count);
   if (view === "year") return [days[0], addDays(days[1], 1)];
   return [days[0], addDays(days[days.length - 1], 1)];
 }
 
 /** Przesunięcie widoku strzałkami. */
-export function step(view: ViewKind, anchor: Day, direction: 1 | -1): Day {
+export function step(view: ViewKind, anchor: Day, direction: 1 | -1, count = 3): Day {
   switch (view) {
     case "day":
       return addDays(anchor, direction);
     case "3days":
-      return addDays(anchor, 3 * direction);
+      return addDays(anchor, clampDays(count) * direction);
     case "week":
     case "workweek":
       return addDays(anchor, 7 * direction);

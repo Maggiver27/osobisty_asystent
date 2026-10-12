@@ -94,6 +94,10 @@ def _check_calendar(values: dict) -> dict:
         out["timezone"] = values["timezone"]
     if "default_reminders" in values:
         out["default_reminders"] = _minutes_list(values["default_reminders"])
+    if values.get("share_mode") is not None:
+        if values["share_mode"] not in ("details", "busy"):
+            raise EventError("link do kalendarza: details albo busy")
+        out["share_mode"] = values["share_mode"]
     for key in ("color", "description", "visible", "sort_order", "caldav", "refresh_minutes"):
         if key in values and values[key] is not None:
             out[key] = values[key]

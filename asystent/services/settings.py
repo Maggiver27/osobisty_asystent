@@ -176,6 +176,7 @@ DEFINITIONS: dict[str, SettingDef] = {
     "calendar.show_shifts": SettingDef(True, _flag),
     "calendar.holidays": SettingDef(["england-and-wales"], _regions),
     "calendar.week_numbers": SettingDef(False, _flag),
+    "calendar.days_count": SettingDef(3, _integer(2, 14)),  # widok „N dni”
     "backup.keep": SettingDef(14, _integer(1, 365)),
     "backup.copy_to": SettingDef("", _folder),
 }

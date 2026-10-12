@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -196,6 +198,30 @@ def test_share_link_hides_private_details(logged_in, client):
     assert "Szpital" not in feed.text and "lekarza" not in feed.text
     logged_in.post(f"/api/calendar/calendars/{cal}/share", params={"enable": False})
     assert client.get(path).status_code == 404
+
+
+def test_share_link_busy_only_mode(logged_in, client):
+    cal = default_calendar(logged_in)
+    add(logged_in, summary="Kino", start="2026-10-21T19:00:00", location="Odeon")
+    path = logged_in.post(f"/api/calendar/calendars/{cal}/share").json()["path"]
+    assert logged_in.patch(f"/api/calendar/calendars/{cal}", json={"share_mode": "busy"}).json()["share_mode"] == "busy"
+    feed = client.get(path).text
+    assert "SUMMARY:Zajęty" in feed and "Kino" not in feed and "Odeon" not in feed
+    assert logged_in.patch(f"/api/calendar/calendars/{cal}", json={"share_mode": "wszystko"}).status_code == 422
+
+
+def test_csv_export(logged_in):
+    add(logged_in, summary="=HYPERLINK(\"x\")", start="2026-10-20T15:00:00", end="2026-10-20T16:30:00", location="Biuro, pokój 2")
+    add(logged_in, summary="Urlop", start="2026-10-22", end="2026-10-24", all_day=True)
+    response = logged_in.get("/api/calendar/export.csv", params={"start": "2026-10-19", "end": "2026-10-26"})
+    assert response.status_code == 200 and response.headers["content-type"].startswith("text/csv")
+    assert response.text.startswith("\ufeffKalendarz,Tytuł,Początek,Koniec")
+    rows = list(csv.reader(io.StringIO(response.text.lstrip("\ufeff"))))[1:]
+    assert [r[1:5] for r in rows] == [
+        ["'=HYPERLINK(\"x\")", "2026-10-20 15:00", "2026-10-20 16:30", "nie"],
+        ["Urlop", "2026-10-22", "2026-10-23", "tak"],
+    ]
+    assert rows[0][5] == "Biuro, pokój 2"
 
 
 def test_subscription_refresh_replaces_content(logged_in):

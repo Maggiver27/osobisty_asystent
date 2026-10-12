@@ -2,7 +2,7 @@ import { ArrowLeft, Copy, Download, KeyRound, Link2, Link2Off, Plus, RefreshCw, 
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { Choice, ErrorText, Field, Group, Section, Toggle } from "../../components/Form";
+import { Choice, ErrorText, Field, Group, Section, TimezoneOptions, Toggle } from "../../components/Form";
 import { formatShortDate, formatTime } from "../../lib/format";
 import { calApi, useCalActions, useCalHistory, useCaldavInfo, useCalendarsList, useCategories, useTemplates, useTrash, type CalendarRow } from "../../lib/calendar";
 import { useLang, useT, type TranslationKey } from "../../lib/i18n";
@@ -116,6 +116,19 @@ function CalendarItem({ calendar }: { calendar: CalendarRow }) {
           </button>
         )}
       </div>
+      {shareUrl && (
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-text-dim">
+          {t("cal.share.mode")}:
+          <Choice
+            value={calendar.share_mode}
+            onChange={(mode) => actions.run(() => calApi.patchCalendar(calendar.id, { share_mode: mode }))}
+            options={[
+              { id: "details", label: t("cal.share.details") },
+              { id: "busy", label: t("cal.share.busy") },
+            ]}
+          />
+        </div>
+      )}
       {shareUrl && (
         <div className="flex gap-2">
           <input className="input font-mono text-[11.5px]" readOnly value={shareUrl} aria-label={t("cal.share.link")} onFocus={(e) => e.target.select()} />
@@ -283,18 +296,31 @@ function PreferencesSection({ settings }: { settings: Settings }) {
       <Group label={t("cal.prefs.weekStart")}>
         <Choice value={settings["calendar.week_start"]} onChange={(v) => save({ "calendar.week_start": v })} options={[{ id: "monday", label: t("cal.prefs.monday") }, { id: "sunday", label: t("cal.prefs.sunday") }]} />
       </Group>
-      <Field label={t("cal.prefs.defaultView")}>
-        <select className="input" value={settings["calendar.default_view"]} onChange={(e) => save({ "calendar.default_view": e.target.value as Settings["calendar.default_view"] })}>
-          {(["day", "3days", "week", "workweek", "month", "year", "agenda"] as const).map((v) => (
-            <option key={v} value={v}>
-              {t(`cal.view.${v}` as TranslationKey)}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+        <Field label={t("cal.prefs.defaultView")}>
+          <select className="input" value={settings["calendar.default_view"]} onChange={(e) => save({ "calendar.default_view": e.target.value as Settings["calendar.default_view"] })}>
+            {(["day", "3days", "week", "workweek", "month", "year", "agenda"] as const).map((v) => (
+              <option key={v} value={v}>
+                {v === "3days" ? t("cal.view.ndays", { n: settings["calendar.days_count"] }) : t(`cal.view.${v}` as TranslationKey)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("cal.daysCount")}>
+          <input
+            className="input"
+            type="number"
+            min={2}
+            max={14}
+            defaultValue={settings["calendar.days_count"]}
+            onBlur={(e) => Number(e.target.value) !== settings["calendar.days_count"] && save({ "calendar.days_count": Number(e.target.value) })}
+          />
+        </Field>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("cal.prefs.secondTz")} hint={t("cal.prefs.secondTzHint")}>
-          <input className="input" value={second} placeholder="Europe/Warsaw" onChange={(e) => setSecond(e.target.value)} onBlur={() => save({ "calendar.second_timezone": second.trim() })} />
+          <input className="input" list="pref-zones" value={second} placeholder="Europe/Warsaw" onChange={(e) => setSecond(e.target.value)} onBlur={() => save({ "calendar.second_timezone": second.trim() })} />
+          <TimezoneOptions id="pref-zones" />
         </Field>
         <Field label={t("cal.prefs.sleep")} hint={t("cal.prefs.sleepHint")}>
           <input className="input" value={sleep} placeholder="08:00-15:00" onChange={(e) => setSleep(e.target.value)} onBlur={() => save({ "calendar.sleep_after_night": sleep.trim() })} />

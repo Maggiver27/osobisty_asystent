@@ -43,6 +43,7 @@ class CalendarPatch(BaseModel):
     caldav: bool | None = None
     sort_order: int | None = None
     refresh_minutes: int | None = Field(default=None, ge=15, le=7 * 24 * 60)
+    share_mode: Literal["details", "busy"] | None = None
 
 
 class SubscriptionIn(BaseModel):
@@ -141,6 +142,14 @@ def export_ics(calendar_id: int, db: Session = Depends(get_db)) -> Response:
     calendar = _errors(lambda: events.get_calendar(db, calendar_id))
     body = ical.calendar_ics(db, calendar)
     return Response(body, media_type="text/calendar; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="kalendarz-{calendar_id}.ics"'})
+
+
+@router.get("/export.csv")
+def export_csv(start: str, end: str, calendars: str | None = None, db: Session = Depends(get_db)) -> Response:
+    zone = _zone(db)
+    ids = [int(x) for x in calendars.split(",") if x] if calendars else None
+    body = _errors(lambda: agenda.events_csv(db, _moment(start, zone), _moment(end, zone), ids))
+    return Response(body, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="kalendarz-{start[:10]}-{end[:10]}.csv"'})
 
 
 @router.post("/calendars/{calendar_id}/import")
@@ -314,4 +323,5 @@ def shared(token: str, db: Session = Depends(get_db)) -> Response:
     calendar = db.scalar(select(Calendar).where(Calendar.share_token == token)) if token else None
     if calendar is None:
         raise HTTPException(404, "link nieważny")
-    return Response(ical.calendar_ics(db, calendar, mode="shared"), media_type="text/calendar; charset=utf-8")
+    mode = "busy" if calendar.share_mode == "busy" else "shared"
+    return Response(ical.calendar_ics(db, calendar, mode=mode), media_type="text/calendar; charset=utf-8")

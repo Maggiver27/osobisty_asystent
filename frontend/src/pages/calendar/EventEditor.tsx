@@ -1,11 +1,11 @@
-import { Copy, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Copy, ExternalLink, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { Choice, ErrorText, Field, Group, Toggle } from "../../components/Form";
+import { Choice, ErrorText, Field, Group, TimezoneOptions, Toggle } from "../../components/Form";
 import { Modal } from "../../components/Modal";
 import { Loading } from "../../components/States";
 import { formatTime } from "../../lib/format";
-import { toLocal, useCalendarsList, useCategories, useEventDetail, useTemplates, type Attendee, type CalendarRow, type Conflict, type EventDetail, type EventInput, type Occurrence } from "../../lib/calendar";
+import { instantFor, toLocal, useCalendarsList, useCategories, useEventDetail, useTemplates, type Attendee, type CalendarRow, type Conflict, type EventDetail, type EventInput, type Occurrence } from "../../lib/calendar";
 import { addDays, diffDays, type Day } from "../../lib/days";
 import { useLang, useT, type TranslationKey } from "../../lib/i18n";
 import { buildRepeat, parseRepeat, RecurrenceEditor, type Repeat } from "./RecurrenceEditor";
@@ -62,8 +62,10 @@ function initialForm(target: EditorTarget, detail: EventDetail | undefined, cale
   const occ = target.occ;
   const d = detail!;
   // Godziny pokazujemy dla klikniętego wystąpienia (seria może zaczynać się dawno temu).
+  // Koniec w innej strefie (np. przylot) pokazujemy na zegarze tamtej strefy.
+  const endTz = !d.all_day && d.end_tz && d.end_tz !== tz ? d.end_tz : "";
   const start = occ.all_day ? occ.start.slice(0, 10) : toLocal(occ.start, tz);
-  const end = occ.all_day ? occ.end.slice(0, 10) : toLocal(occ.end, tz);
+  const end = occ.all_day ? occ.end.slice(0, 10) : toLocal(occ.end, endTz || tz);
   return {
     calendar_id: d.calendar_id,
     summary: d.summary,
@@ -79,7 +81,7 @@ function initialForm(target: EditorTarget, detail: EventDetail | undefined, cale
     start,
     end,
     tz, // godziny w formularzu są w strefie widoku
-    end_tz: "",
+    end_tz: endTz,
     rrule: d.rrule,
     shift_rule: d.shift_rule,
     reminders: d.reminders,
@@ -138,6 +140,18 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
     setForm({ ...form, start: next, end });
   }
 
+  /** Zmiana strefy końca nie przesuwa chwili końca, tylko pokazuje ją na innym zegarze. */
+  function setEndTz(zone: string) {
+    if (!form || form.all_day) return;
+    const next = zone.trim();
+    const valid = !next || (typeof Intl.supportedValuesOf !== "function" || Intl.supportedValuesOf("timeZone").includes(next) || next === "UTC");
+    if (!valid) return setForm({ ...form, end_tz: next });
+    const from = form.end_tz && form.end_tz !== form.tz ? form.end_tz : form.tz;
+    const to = next || form.tz;
+    const moment = instantFor(form.end.slice(0, 10), Number(form.end.slice(11, 13)) * 60 + Number(form.end.slice(14, 16)), from);
+    setForm({ ...form, end_tz: next === form.tz ? "" : next, end: toLocal(moment.toISOString(), to) });
+  }
+
   function toggleAllDay(allDay: boolean) {
     if (!form) return;
     if (allDay) setForm({ ...form, all_day: true, start: startDay, end: addDays(endDay < startDay ? startDay : endDay, 1), busy: "free" });
@@ -154,7 +168,7 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
 
   function values(): Partial<EventInput> {
     const { repeat, ...rest } = form!;
-    const out: Partial<EventInput> = { ...rest, ...buildRepeat(repeat, startDay, form!.all_day) };
+    const out: Partial<EventInput> = { ...rest, links: rest.links.filter((l) => l.url.trim()), ...buildRepeat(repeat, startDay, form!.all_day) };
     if (target.kind === "new") return out;
     // Do zapisu idą tylko zmienione pola (żeby np. zmiana tytułu nie ruszała godzin serii).
     const { repeat: initialRepeat, ...base } = initial!;
@@ -163,7 +177,7 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
     for (const key of Object.keys(out) as (keyof EventInput)[]) {
       if (JSON.stringify(out[key]) !== JSON.stringify(before[key])) (changed as Record<string, unknown>)[key] = out[key];
     }
-    if ("start" in changed || "end" in changed || "all_day" in changed) Object.assign(changed, { start: out.start, end: out.end, all_day: out.all_day, tz: out.tz });
+    if ("start" in changed || "end" in changed || "all_day" in changed || "end_tz" in changed) Object.assign(changed, { start: out.start, end: out.end, all_day: out.all_day, tz: out.tz, end_tz: out.end_tz });
     return changed;
   }
 
@@ -172,6 +186,8 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
   }
 
   const people = form.attendees;
+  const links = form.links;
+  const setLink = (i: number, patch: Partial<{ title: string; url: string }>) => set("links", links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const setPerson = (i: number, patch: Partial<Attendee>) => set("attendees", people.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
   return (
@@ -214,7 +230,7 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
               {!form.all_day && <input className="input w-[124px]" type="time" aria-label={t("cal.startTime")} value={form.start.slice(11, 16)} onChange={(e) => e.target.value && setStart(startDay, e.target.value)} />}
             </div>
           </Field>
-          <Field label={t("cal.end")}>
+          <Field label={form.end_tz && !form.all_day ? `${t("cal.end")} (${form.end_tz})` : t("cal.end")}>
             <div className="flex gap-1.5">
               <input
                 className="input"
@@ -329,6 +345,33 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
                 <Toggle label={t("cal.countdown")} checked={form.countdown} onChange={(v) => set("countdown", v)} />
               </div>
             </div>
+            {!form.all_day && (
+              <Field label={t("cal.endTz")} hint={t("cal.endTzHint", { tz: form.tz })}>
+                <input className="input max-w-[260px]" list="cal-zones" value={form.end_tz} placeholder={form.tz} onChange={(e) => setEndTz(e.target.value)} />
+                <TimezoneOptions id="cal-zones" />
+              </Field>
+            )}
+            <Group label={t("cal.links")}>
+              <div className="space-y-1.5">
+                {links.map((l, i) => (
+                  <div key={i} className="flex flex-wrap items-center gap-1.5">
+                    <input className="input w-40" placeholder={t("cal.linkTitle")} aria-label={t("cal.linkTitle")} value={l.title} maxLength={200} onChange={(e) => setLink(i, { title: e.target.value })} />
+                    <input className="input min-w-0 flex-1" placeholder="https://…" aria-label={t("cal.linkUrl")} value={l.url} maxLength={2000} onChange={(e) => setLink(i, { url: e.target.value })} />
+                    {/^https?:\/\//.test(l.url) && (
+                      <a className="icon-btn" href={l.url} target="_blank" rel="noreferrer noopener" aria-label={t("cal.openLink")}>
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    )}
+                    <button type="button" className="icon-btn" aria-label={t("common.remove")} onClick={() => set("links", links.filter((_, j) => j !== i))}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+                <button type="button" className="btn-ghost px-3 py-1.5 text-[12.5px]" onClick={() => set("links", [...links, { title: "", url: "" }])}>
+                  <Plus className="h-4 w-4" /> {t("cal.addLink")}
+                </button>
+              </div>
+            </Group>
             <Group label={t("cal.attendees")}>
               <div className="space-y-1.5">
                 {people.map((p, i) => (
