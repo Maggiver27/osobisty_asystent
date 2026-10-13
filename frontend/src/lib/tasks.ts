@@ -226,6 +226,34 @@ export const useGoals = () => useQuery({ queryKey: ["tasks", "goals"], queryFn: 
 export const useHabits = (archived = false) => useQuery({ queryKey: ["tasks", "habits", archived], queryFn: () => api<Habit[]>(`${B}/habits?archived=${archived}`) });
 export const useRules = () => useQuery({ queryKey: ["tasks", "rules"], queryFn: () => api<Rule[]>(`${B}/rules`) });
 export const useReview = () => useQuery({ queryKey: ["tasks", "review"], queryFn: () => api<{ completed_last_week: number; steps: ReviewStep[] }>(`${B}/review`) });
+
+export type PeriodReport = {
+  span: "week" | "month";
+  start: string;
+  end: string;
+  previous_start: string;
+  previous_end: string;
+  tasks: {
+    completed: number;
+    spent_minutes: number;
+    by_priority: Record<string, number>;
+    open: number;
+    overdue: number;
+    quadrants: { do: number; plan: number; delegate: number; drop: number };
+    top3: { day: string; titles: string[] }[];
+  };
+  shifts: { worked_minutes: number; shifts: number; nights: number; leave_days: number; sick_days: number; pay_gross: number; currency: string | null; leave: { name: string; remaining: number; unit: string }[] };
+  calendar: { total_minutes: number; meeting_minutes: number; meetings: number };
+  goals: { id: number; name: string; progress: number }[];
+  habits: { id: number; name: string; done: number; target: number }[];
+  heavy_days: { day: string; minutes: number }[];
+  focus: { id: number; title: string; priority: number; due: string | null }[];
+  suggestions: string[];
+  compare: { completed: number; worked_minutes: number; meeting_minutes: number; pay_gross: number };
+};
+
+export const usePeriodReport = (span: "week" | "month", anchor: string) =>
+  useQuery({ queryKey: ["tasks", "period", span, anchor], queryFn: () => api<PeriodReport>(`${B}/period?${new URLSearchParams({ span, anchor })}`) });
 export const useTaskStats = (days = 30) => useQuery({ queryKey: ["tasks", "stats", days], queryFn: () => api<TaskStats>(`${B}/stats?days=${days}`) });
 export const useTaskTrash = () => useQuery({ queryKey: ["tasks", "trash"], queryFn: () => api<TrashItem[]>(`${B}/trash`) });
 export const useTaskHistory = () => useQuery({ queryKey: ["tasks", "history"], queryFn: () => api<HistoryGroup[]>(`${B}/history?limit=50`) });
@@ -243,6 +271,7 @@ export const taskApi = {
   skip: (id: number) => api<Task>(`${B}/${id}/skip`, { method: "POST" }),
   myDay: (id: number, on: boolean) => api<Task>(`${B}/${id}/my-day`, { method: "POST", json: { on } }),
   top3: (id: number, on: boolean) => api<Task>(`${B}/${id}/top3`, { method: "POST", json: { on } }),
+  pinPriorities: (day: string, taskIds: number[]) => api<{ day: string; ids: number[] }>(`${B}/priorities/pin`, { method: "POST", json: { day, task_ids: taskIds } }),
   bulk: (ids: number[], data: Record<string, unknown>) => api<{ updated: number }>(`${B}/bulk`, { method: "POST", json: { ids, data } }),
   postponeOverdue: (day?: string) => api<{ moved: number }>(`${B}/postpone-overdue`, { method: "POST", json: { day } }),
   quick: (text: string, create = false, defaults: Partial<TaskInput> = {}) => api<QuickTaskPreview>(`${B}/quick`, { method: "POST", json: { text, create, defaults } }),

@@ -95,7 +95,24 @@ export function NextMeetingCard({ meeting, now, tz }: { meeting: Dashboard["next
             <FileText className="h-4 w-4" /> {t("meeting.files.count", { count: meeting.files })}
           </p>
         )}
-        {tab === "notes" && <p className="py-3 text-[13px] text-text-dim">{t("meeting.notes.empty")}</p>}
+        {tab === "notes" && !meeting.notes && !(meeting.decisions && meeting.decisions.length) && <p className="py-3 text-[13px] text-text-dim">{t("meeting.notes.empty")}</p>}
+        {tab === "notes" && (meeting.notes || (meeting.decisions && meeting.decisions.length > 0)) && (
+          <div className="space-y-2 py-2 text-[13px]">
+            {meeting.notes && <p className="whitespace-pre-wrap text-text-dim">{meeting.notes}</p>}
+            {meeting.decisions && meeting.decisions.length > 0 && (
+              <>
+                <p className="text-[12px] text-text-mute">{t("meeting.decisions")}</p>
+                <ul className="space-y-1">
+                  {meeting.decisions.map((item) => (
+                    <li key={item.text} className="truncate">
+                      {item.text}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );

@@ -248,8 +248,18 @@ def plan(db: Session, cfg: NotifyConfig, holidays, now: datetime) -> list[Planne
             start = occ.start if isinstance(occ.start, datetime) else localize(occ.start, time(0, 0), home)
             if start <= now:
                 continue
+            snooze = (event.extra or {}).get("snooze") or {}
+            snooze_until = None
+            if snooze.get("until") and snooze.get("recurrence_id", "") == (occ.recurrence_id or ""):
+                snooze_until = datetime.fromisoformat(snooze["until"])
+                if snooze_until.tzinfo is None:
+                    snooze_until = snooze_until.replace(tzinfo=timezone.utc)
             for minutes in sorted({r["minutes"] for r in event.reminders}):
                 fire = start - timedelta(minutes=minutes)
+                if snooze_until is not None and fire < snooze_until:
+                    if snooze_until >= start:
+                        continue
+                    fire = snooze_until
                 if fire > horizon:
                     continue
                 lead = _lead(minutes, t)

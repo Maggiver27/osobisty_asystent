@@ -1,9 +1,9 @@
-import { Lock, Repeat, TriangleAlert } from "lucide-react";
+import { CloudRain, Lock, Repeat, TriangleAlert } from "lucide-react";
 import { useState, type DragEvent } from "react";
 
 import { Loading } from "../../components/States";
 import { formatTime } from "../../lib/format";
-import { occurrenceKey, toLocal, zoned, type Occurrence, type ViewData } from "../../lib/calendar";
+import { occurrenceKey, toLocal, zoned, type CalendarTask, type Occurrence, type ViewData } from "../../lib/calendar";
 import { addDays, dayLabel, diffDays, monthGrid, sameMonth, type Day } from "../../lib/days";
 import { useLang, useT } from "../../lib/i18n";
 import { readableOn } from "../shifts/common";
@@ -17,7 +17,8 @@ function occursOn(o: Occurrence, day: Day, tz: string): boolean {
   return s.day <= day && (e.day > day || (e.day === day && (e.minutes > 0 || s.day === day)));
 }
 
-function Chip({ occ, tz, onOpen, draggable, conflict }: { occ: Occurrence; tz: string; onOpen: () => void; draggable?: boolean; conflict?: boolean }) {
+function Chip({ occ, tz, onOpen, draggable, conflict, rain }: { occ: Occurrence; tz: string; onOpen: () => void; draggable?: boolean; conflict?: boolean; rain?: boolean }) {
+  const t = useT();
   const lang = useLang();
   return (
     <button
@@ -38,6 +39,7 @@ function Chip({ occ, tz, onOpen, draggable, conflict }: { occ: Occurrence; tz: s
       {occ.privacy === "private" && <Lock className="h-2.5 w-2.5 shrink-0" />}
       {occ.recurring && <Repeat className="h-2.5 w-2.5 shrink-0 opacity-70" />}
       {conflict && <TriangleAlert className="h-2.5 w-2.5 shrink-0 text-warm" />}
+      {rain && <CloudRain className="h-2.5 w-2.5 shrink-0 text-glow" aria-label={t("cal.rain")} />}
       <span className="truncate">{occ.summary}</span>
     </button>
   );
@@ -55,9 +57,10 @@ type MonthProps = {
   onCreateDay: (day: Day) => void;
   onDayClick: (day: Day) => void;
   onMoveDays: (occ: Occurrence, days: number) => void;
+  onDropTask?: (task: CalendarTask, day: Day) => void;
 };
 
-export function MonthCalendar({ month, days, data, tz, today, weekNumbers, weather, onOpen, onCreateDay, onDayClick, onMoveDays }: MonthProps) {
+export function MonthCalendar({ month, days, data, tz, today, weekNumbers, weather, onOpen, onCreateDay, onDayClick, onMoveDays, onDropTask }: MonthProps) {
   const lang = useLang();
   const t = useT();
   const [over, setOver] = useState<Day | null>(null);
@@ -94,6 +97,12 @@ export function MonthCalendar({ month, days, data, tz, today, weekNumbers, weath
                   onDrop={(e) => {
                     e.preventDefault();
                     setOver(null);
+                    const taskId = Number(e.dataTransfer.getData("text/task"));
+                    const task = (data?.tasks ?? []).find((item) => item.id === taskId);
+                    if (task && onDropTask) {
+                      onDropTask(task, day);
+                      return;
+                    }
                     const occ = byKey.get(e.dataTransfer.getData("text/occurrence"));
                     if (occ) {
                       const from = toLocal(occ.start, tz).slice(0, 10);
@@ -125,8 +134,29 @@ export function MonthCalendar({ month, days, data, tz, today, weekNumbers, weath
                     </span>
                   </div>
                   {list.slice(0, 3).map((o) => (
-                    <Chip key={occurrenceKey(o)} occ={o} tz={tz} onOpen={() => onOpen(o)} draggable conflict={Boolean(data?.conflicts[occurrenceKey(o)])} />
+                    <Chip key={occurrenceKey(o)} occ={o} tz={tz} onOpen={() => onOpen(o)} draggable conflict={Boolean(data?.conflicts[occurrenceKey(o)])} rain={o.outdoor && (weather.get(day)?.precipitation ?? 0) >= 40} />
                   ))}
+                  {(data?.tasks ?? [])
+                    .filter((task) => !task.block_event_id && task.due.slice(0, 10) === day)
+                    .slice(0, 2)
+                    .map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        draggable
+                        data-testid="calendar-task"
+                        onDragStart={(e: DragEvent) => {
+                          e.dataTransfer.setData("text/task", String(task.id));
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex w-full items-center gap-1 truncate rounded border border-dashed border-line px-1 py-[1px] text-left text-[11px] text-text-dim"
+                        title={t("cal.taskOnGrid")}
+                      >
+                        <span className="shrink-0">P{task.priority}</span>
+                        <span className="truncate">{task.title}</span>
+                      </button>
+                    ))}
                   {list.length > 3 && (
                     <button
                       type="button"
@@ -193,8 +223,9 @@ export function AgendaList({ days, data, tz, today, onOpen }: { days: Day[]; dat
       events: data.events.filter((o) => occursOn(o, day, tz)),
       shifts: data.shifts.filter((s) => s.date === day && s.mine && s.kind !== "off"),
       holidays: data.holidays.filter((h) => h.date === day),
+      tasks: (data.tasks ?? []).filter((task) => !task.block_event_id && task.due.slice(0, 10) === day),
     }))
-    .filter((r) => r.events.length || r.shifts.length || r.holidays.length);
+    .filter((r) => r.events.length || r.shifts.length || r.holidays.length || r.tasks.length);
   if (!rows.length) return <p className="glass p-5 text-[13px] text-text-dim">{t("cal.agenda.empty")}</p>;
   return (
     <ol className="glass divide-y divide-line/60 overflow-y-auto px-3" data-testid="agenda">
@@ -216,6 +247,12 @@ export function AgendaList({ days, data, tz, today, onOpen }: { days: Day[]; dat
                   {s.code}
                 </span>
                 {s.name} {s.start && s.end ? `${formatTime(s.start, tz, lang)}–${formatTime(s.end, tz, lang)}` : ""}
+              </div>
+            ))}
+            {r.tasks.map((task) => (
+              <div key={task.id} className="flex items-center gap-2 text-[12.5px] text-text-dim" data-testid="calendar-task">
+                <span className="w-24 shrink-0">{t("cal.taskOnGrid")}</span>
+                <span className="truncate">P{task.priority} {task.title}</span>
               </div>
             ))}
             {r.events.map((o) => (

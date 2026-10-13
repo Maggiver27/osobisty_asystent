@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 
 import type { Lang } from "./format";
 import { aiEn, aiPl } from "./i18n-ai";
+import { libraryEn, libraryPl } from "./i18n-library";
 import { calendarEn, calendarPl } from "./i18n-calendar";
 import { shiftsEn, shiftsPl } from "./i18n-shifts";
 import { tasksEn, tasksPl } from "./i18n-tasks";
@@ -11,6 +12,7 @@ const pl = {
   ...calendarPl,
   ...tasksPl,
   ...aiPl,
+  ...libraryPl,
   "brand.subtitle": "Osobisty system AI",
   "hero.title": "Osobisty asystent",
   "hero.subtitle": "Planowanie, komunikacja i zobowiązania",
@@ -83,7 +85,8 @@ const pl = {
   "meeting.none": "Brak zaplanowanych spotkań.",
   "meeting.inPerson": "Na miejscu",
   "meeting.agenda.empty": "Brak agendy. Dopisz punkty w opisie wydarzenia (np. „- Postępy (15 min)”).",
-  "meeting.notes.empty": "Notatki ze spotkań pojawią się w etapie 7.",
+  "meeting.notes.empty": "Brak notatek. Dopisz je przy wydarzeniu.",
+  "meeting.decisions": "Ustalenia",
   "meeting.files.count": "Załączone pliki: {count}",
   "commitments.title": "Zobowiązania i follow-upy",
   "commitments.mine": "Moje",
@@ -172,6 +175,7 @@ const en: Record<Key, string> = {
   ...calendarEn,
   ...tasksEn,
   ...aiEn,
+  ...libraryEn,
   "brand.subtitle": "Personal AI system",
   "hero.title": "Personal assistant",
   "hero.subtitle": "Executive planning, communication, and commitments",
@@ -244,7 +248,8 @@ const en: Record<Key, string> = {
   "meeting.none": "No upcoming meetings.",
   "meeting.inPerson": "In person",
   "meeting.agenda.empty": "No agenda. Add points in the event description (e.g. “- Progress (15 min)”).",
-  "meeting.notes.empty": "Meeting notes arrive in stage 7.",
+  "meeting.notes.empty": "No notes yet. Add them on the event.",
+  "meeting.decisions": "Decisions",
   "meeting.files.count": "Attached files: {count}",
   "commitments.title": "Commitments & follow-ups",
   "commitments.mine": "My commitments",

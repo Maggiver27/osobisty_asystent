@@ -259,6 +259,7 @@ class Calendar(Base):
     timezone: Mapped[str] = mapped_column(String(60), default="Europe/London")  # strefa nowych wydarzeń
     default_reminders: Mapped[list] = mapped_column(JSON, default=list)  # minuty przed początkiem
     description: Mapped[str] = mapped_column(Text, default="")
+    group_name: Mapped[str] = mapped_column(String(40), default="")  # grupa warstw: Praca, Prywatne, Rodzina…
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     share_mode: Mapped[str] = mapped_column(String(10), default="details")  # details | busy (link pokazuje tylko „zajęty”)
     caldav: Mapped[bool] = mapped_column(Boolean, default=True)  # widoczny w kalendarzu telefonu
@@ -277,6 +278,7 @@ class EventCategory(Base):
     name: Mapped[str] = mapped_column(String(60), unique=True)
     color: Mapped[str] = mapped_column(String(20), default="#38bdf8")
     icon: Mapped[str] = mapped_column(String(30), default="")
+    default_reminders: Mapped[list] = mapped_column(JSON, default=list)  # minuty przed, gdy wydarzenie nie ma własnych
 
 
 class EventTemplate(Base):
@@ -329,6 +331,8 @@ class Event(Base):
     countdown: Mapped[bool] = mapped_column(Boolean, default=False)
     buffer_before: Mapped[int] = mapped_column(Integer, default=0)
     buffer_after: Mapped[int] = mapped_column(Integer, default=0)
+    travel_minutes: Mapped[int] = mapped_column(Integer, default=0)  # dojazd przed początkiem
+    outdoor: Mapped[bool] = mapped_column(Boolean, default=False)  # wydarzenie na zewnątrz (ostrzeżenie o deszczu)
     extra: Mapped[dict] = mapped_column(JSON, default=dict)  # nieznane właściwości iCalendar (X-...)
     first_utc: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     last_utc: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
@@ -696,3 +700,60 @@ class AiUsage(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class LibraryItem(Base):
+    """Lokalny wpis bez kont zewnętrznych: notatka, kontakt, pamięć, zakupy, podróż i reszta biblioteki."""
+
+    __tablename__ = "library_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    extra: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class MailMessage(Base):
+    """List w skrzynce asystenta. Zostaje na tym komputerze; wysłanie przenosi go do „wysłane”, bez serwera poczty."""
+
+    __tablename__ = "mail_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    folder: Mapped[str] = mapped_column(String(20), default="drafts", index=True)  # inbox | drafts | sent
+    sender: Mapped[str] = mapped_column(String(200), default="")
+    recipient: Mapped[str] = mapped_column(String(200), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    unread: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class StoredFile(Base):
+    """Plik utworzony albo wgrany lokalnie (PDF, DOC, JPG i inne). Bajty leżą w katalogu danych."""
+
+    __tablename__ = "stored_files"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    media: Mapped[str] = mapped_column(String(80))
+    stored_name: Mapped[str] = mapped_column(String(80), unique=True)
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class MeetingNote(Base):
+    """Agenda, notatki i ustalenia przypięte do wydarzenia (lokalnie, bez konta Zoom / Meet / Teams)."""
+
+    __tablename__ = "meeting_notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), unique=True, index=True)
+    agenda: Mapped[list] = mapped_column(JSON, default=list)  # [{title, minutes}]
+    notes: Mapped[str] = mapped_column(Text, default="")
+    transcript: Mapped[str] = mapped_column(Text, default="")
+    decisions: Mapped[list] = mapped_column(JSON, default=list)  # [{text, quote, kind, accepted, task_id}]
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

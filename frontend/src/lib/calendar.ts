@@ -16,6 +16,7 @@ export type CalendarRow = {
   timezone: string;
   default_reminders: number[];
   description: string;
+  group_name: string;
   share_token: string | null;
   share_mode: "details" | "busy";
   caldav: boolean;
@@ -55,6 +56,8 @@ export type Occurrence = {
   links: { title: string; url: string }[];
   buffer_before: number;
   buffer_after: number;
+  travel_minutes: number;
+  outdoor: boolean;
 };
 
 export type ShiftBlock = {
@@ -69,12 +72,24 @@ export type ShiftBlock = {
   mine: boolean;
 };
 
-export type Conflict = { type: "event" | "shift" | "sleep"; title: string; start: string; end: string };
+export type Conflict = { type: "event" | "shift" | "sleep" | "leave"; title: string; start: string; end: string };
+
+export type CalendarTask = {
+  id: number;
+  title: string;
+  due: string;
+  priority: number;
+  all_day: boolean;
+  project_id: number | null;
+  estimate_minutes: number | null;
+  block_event_id: number | null;
+};
 
 export type ViewData = {
   start: string;
   end: string;
   events: Occurrence[];
+  tasks: CalendarTask[];
   shifts: ShiftBlock[];
   sleep: { start: string; end: string; after: string; calendar_id: number }[];
   holidays: { date: Day; name_pl: string; name_en: string; region: string }[];
@@ -110,6 +125,8 @@ export type EventInput = {
   countdown: boolean;
   buffer_before: number;
   buffer_after: number;
+  travel_minutes: number;
+  outdoor: boolean;
 };
 
 export type EventDetail = EventInput & {
@@ -132,6 +149,9 @@ export type SearchHit = { id: number; calendar_id: number; summary: string; loca
 export type StatsSlice = { id: number | null; name: string | null; color: string | null; minutes: number };
 export type Stats = { total_minutes: number; by_category: StatsSlice[]; by_calendar: StatsSlice[]; by_weekday: number[] };
 export type CountdownItem = { id: number; summary: string; start: string; days: number; all_day: boolean };
+export type MeetingPoint = { title: string; minutes: number | null };
+export type MeetingDecision = { text: string; quote: string; kind: "decision" | "task" | "question"; accepted: boolean; task_id: number | null };
+export type MeetingNote = { event_id?: number; agenda: MeetingPoint[]; notes: string; transcript: string; decisions: MeetingDecision[]; updated_at?: string };
 export type CaldavInfo = {
   url: string;
   path: string;
@@ -174,6 +194,12 @@ export const calApi = {
   deleteCalendar: (id: number) => api(`${C}/calendars/${id}`, { method: "DELETE" }),
   share: (id: number, enable: boolean) => api<{ token: string | null; path: string | null }>(`${C}/calendars/${id}/share?enable=${enable}`, { method: "POST" }),
   importIcs: (id: number, ics: string) => api<{ events: number; skipped: number; errors: string[] }>(`${C}/calendars/${id}/import`, { method: "POST", json: { ics } }),
+  importCsv: (id: number, text: string) => api<{ events: number; skipped: number; errors: string[] }>(`${C}/calendars/${id}/import.csv`, { method: "POST", json: { text } }),
+  snooze: (id: number, minutes = 10, recurrenceId = "") => api<EventDetail>(`${C}/events/${id}/snooze`, { method: "POST", json: { minutes, recurrence_id: recurrenceId } }),
+  meeting: (id: number) => api<MeetingNote>(`${C}/events/${id}/meeting`),
+  saveMeeting: (id: number, body: Partial<MeetingNote>) => api<MeetingNote>(`${C}/events/${id}/meeting`, { method: "PUT", json: body }),
+  extractMeeting: (id: number) => api<MeetingNote>(`${C}/events/${id}/meeting/extract`, { method: "POST" }),
+  acceptMeeting: (id: number) => api<MeetingNote & { created_tasks: number }>(`${C}/events/${id}/meeting/accept`, { method: "POST" }),
   subscribe: (body: { url: string; name?: string; color?: string; refresh_minutes?: number }) => api<CalendarRow>(`${C}/subscriptions`, { method: "POST", json: body }),
   refresh: (id: number) => api<{ ok: boolean; error?: string }>(`${C}/calendars/${id}/refresh`, { method: "POST" }),
   createEvent: (body: Partial<EventInput>) => api<EventDetail>(`${C}/events`, { method: "POST", json: body }),

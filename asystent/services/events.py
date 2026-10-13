@@ -45,7 +45,8 @@ MAX_RANGE_DAYS = 800
 # Pola, które przechodzą z serii na nowy wyjątek albo nową część serii.
 COPY_FIELDS = (
     "calendar_id", "summary", "description", "location", "url", "category_id", "color", "status", "busy", "privacy",
-    "all_day", "tz", "end_tz", "reminders", "attendees", "links", "countdown", "buffer_before", "buffer_after", "extra",
+    "all_day", "tz", "end_tz", "reminders", "attendees", "links", "countdown", "buffer_before", "buffer_after",
+    "travel_minutes", "outdoor", "extra",
 )  # fmt: skip
 TIME_FIELDS = ("start", "end", "all_day", "tz", "end_tz")
 
@@ -101,6 +102,11 @@ def _check_calendar(values: dict) -> dict:
     for key in ("color", "description", "visible", "sort_order", "caldav", "refresh_minutes"):
         if key in values and values[key] is not None:
             out[key] = values[key]
+    if "group_name" in values and values["group_name"] is not None:
+        group = str(values["group_name"]).strip()
+        if len(group) > 40:
+            raise EventError("grupa kalendarza: maks. 40 znaków")
+        out["group_name"] = group
     return out
 
 
@@ -284,7 +290,7 @@ def clean(db: Session, data: dict, base: Event | None = None) -> dict:
     summary = _text(merged, "summary", 500).strip()
     if not summary:
         raise EventError("podaj tytuł wydarzenia")
-    for key in ("buffer_before", "buffer_after"):
+    for key in ("buffer_before", "buffer_after", "travel_minutes"):
         value = merged.get(key) or 0
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 720:
             raise EventError(f"{key}: 0–720 minut")
@@ -317,6 +323,8 @@ def clean(db: Session, data: dict, base: Event | None = None) -> dict:
         "countdown": bool(merged.get("countdown")),
         "buffer_before": merged.get("buffer_before") or 0,
         "buffer_after": merged.get("buffer_after") or 0,
+        "travel_minutes": merged.get("travel_minutes") or 0,
+        "outdoor": bool(merged.get("outdoor")),
         "extra": merged.get("extra") if isinstance(merged.get("extra"), dict) else {},
     }
 
@@ -559,6 +567,8 @@ def occurrence_dict(occ: Occurrence, cals: dict[int, Calendar], categories: dict
         "links": event.links,
         "buffer_before": event.buffer_before,
         "buffer_after": event.buffer_after,
+        "travel_minutes": event.travel_minutes,
+        "outdoor": bool(event.outdoor),
     }
 
 
@@ -591,6 +601,20 @@ def _apply(db: Session, changes: Changes, event: Event, values: dict) -> Event:
         _tombstone(db, event)  # telefon usunie wydarzenie ze starego kalendarza
     meta = {"first_utc": probe.first_utc, "last_utc": probe.last_utc, "sequence": event.sequence + 1, "updated_at": utcnow(), "changed_token": _bump(db, calendar_id)}
     changes.update("cal.event", event, {**values, **meta})
+    return event
+
+
+def snooze_reminder(db: Session, event_id: int, minutes: int, recurrence_id: str = "") -> Event:
+    """Przesuwa najbliższe przypomnienie wydarzenia (drzemka). Nie rusza samego terminu."""
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 24 * 60:
+        raise EventError("drzemka: 1–1440 minut")
+    event = get_event(db, event_id)
+    extra = dict(event.extra or {})
+    until = utcnow() + timedelta(minutes=minutes)
+    extra["snooze"] = {"until": until.isoformat(), "recurrence_id": recurrence_id, "minutes": minutes}
+    changes = Changes(db, f"Drzemka {minutes} min: {event.summary}")
+    _apply(db, changes, event, {"extra": extra})
+    db.commit()
     return event
 
 
@@ -663,7 +687,7 @@ def _retarget(master: Event, occurrence: str, data: dict) -> dict:
 
 SHARED_FIELDS = (
     "calendar_id", "summary", "description", "location", "url", "category_id", "color", "status", "busy", "privacy",
-    "reminders", "attendees", "links", "countdown", "buffer_before", "buffer_after",
+    "reminders", "attendees", "links", "countdown", "buffer_before", "buffer_after", "travel_minutes", "outdoor",
 )  # fmt: skip
 
 
@@ -860,6 +884,8 @@ def save_category(db: Session, values: dict, category_id: int | None = None, sou
     if clash is not None:
         raise EventError("taka kategoria już jest")
     data = {"name": name, "color": str(values.get("color") or "#38bdf8")[:20], "icon": str(values.get("icon") or "")[:30]}
+    if values.get("default_reminders") is not None:
+        data["default_reminders"] = _minutes_list(values.get("default_reminders") or [])
     if category_id is None:
         row = Changes(db, f"Nowa kategoria: {name}", source).create("cal.category", EventCategory(**data))
     else:

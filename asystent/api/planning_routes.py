@@ -8,10 +8,11 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Goal, Habit, ProjectNote, TaskTemplate
-from ..services import planner, projects, taskio, taskquery
+from ..models import Goal, Habit, ProjectNote, Task, TaskTemplate
+from ..services import planner, projects, reports, taskio, taskquery
 from ..services import tasks as T
 from ..services.changes import to_dict
 from .deps import get_db, require_session
@@ -230,6 +231,63 @@ def log_habit(habit_id: int, body: HabitLogIn, db: Session = Depends(get_db)) ->
 @router.get("/review")
 def review(db: Session = Depends(get_db)) -> dict:
     return projects.weekly_review(db)
+
+
+class PinIn(BaseModel):
+    day: str
+    task_ids: list[int] = Field(max_length=3)
+
+
+def _report(request: Request, db: Session, span: str, anchor: str | None) -> dict:
+    if span not in ("week", "month"):
+        raise HTTPException(422, "okres: week albo month")
+    try:
+        day = date.fromisoformat(anchor) if anchor else None
+    except ValueError as error:
+        raise HTTPException(422, "nieprawidłowa data") from error
+    try:
+        return reports.period_report(db, request.app.state.holidays, span, day)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@router.get("/period")
+def period(request: Request, span: str = "week", anchor: str | None = None, db: Session = Depends(get_db)) -> dict:
+    return _report(request, db, span, anchor)
+
+
+@router.get("/period.pdf")
+def period_pdf(request: Request, span: str = "week", anchor: str | None = None, db: Session = Depends(get_db)) -> Response:
+    report = _report(request, db, span, anchor)
+    name = f"raport-{span}-{report['start']}.pdf"
+    return Response(reports.render_pdf(report), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/priorities")
+def priorities(day: str | None = None, db: Session = Depends(get_db)) -> dict:
+    try:
+        anchor = date.fromisoformat(day) if day else T.local_now(db).date()
+    except ValueError as error:
+        raise HTTPException(422, "nieprawidłowa data") from error
+    return reports.suggest_priorities(db, anchor)
+
+
+@router.post("/priorities/pin")
+def pin_priorities(body: PinIn, db: Session = Depends(get_db)) -> dict:
+    try:
+        date.fromisoformat(body.day)
+    except ValueError as error:
+        raise HTTPException(422, "nieprawidłowa data") from error
+    wanted = list(dict.fromkeys(body.task_ids))[:3]
+    current = db.scalars(select(Task).where(Task.top3 == body.day, Task.deleted_at.is_(None))).all()
+    for task in current:
+        if task.id not in wanted:
+            errors(lambda task_id=task.id: T.set_top3(db, task_id, False, body.day))
+    pinned = []
+    for task_id in wanted:
+        task = errors(lambda task_id=task_id: T.set_top3(db, task_id, True, body.day))
+        pinned.append(task.id)
+    return {"day": body.day, "ids": pinned}
 
 
 @router.get("/stats")

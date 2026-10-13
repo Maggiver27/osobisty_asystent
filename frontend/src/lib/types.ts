@@ -11,7 +11,7 @@ export type Settings = {
   "ai.model": string;
   "ai.vision_model": string;
   "ai.protocol": "auto" | "native" | "json";
-  "ai.permissions": Record<"tasks" | "calendar" | "shifts" | "planner" | "reminders" | "delete", "off" | "ask" | "auto">;
+  "ai.permissions": Record<"tasks" | "calendar" | "shifts" | "planner" | "reminders" | "library" | "delete", "off" | "ask" | "auto">;
   "ai.style": "short" | "detailed";
   "ai.briefing_ai": boolean;
   "ai.cloud_key": string;
@@ -122,6 +122,8 @@ export type Dashboard = {
     files: number;
     description: string;
     agenda: { title: string; minutes: number | null }[];
+    notes?: string;
+    decisions?: { text: string; quote?: string; kind: string; accepted?: boolean }[];
   } | null;
   commitments: { mine: Commitment[]; waiting: Commitment[]; follow_ups: Commitment[] };
   smart_planning: { suggestions: string[]; focus: { start: string; end: string; reason: string } | null };

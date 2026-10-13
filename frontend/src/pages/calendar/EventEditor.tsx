@@ -5,7 +5,8 @@ import { Choice, ErrorText, Field, Group, TimezoneOptions, Toggle } from "../../
 import { Modal } from "../../components/Modal";
 import { Loading } from "../../components/States";
 import { formatTime } from "../../lib/format";
-import { instantFor, toLocal, useCalendarsList, useCategories, useEventDetail, useTemplates, type Attendee, type CalendarRow, type Conflict, type EventDetail, type EventInput, type Occurrence } from "../../lib/calendar";
+import { calApi, instantFor, toLocal, useCalendarsList, useCategories, useEventDetail, useTemplates, type Attendee, type CalendarRow, type Conflict, type EventDetail, type EventInput, type Occurrence } from "../../lib/calendar";
+import { MeetingPanel } from "./MeetingPanel";
 import { addDays, diffDays, type Day } from "../../lib/days";
 import { useLang, useT, type TranslationKey } from "../../lib/i18n";
 import { buildRepeat, parseRepeat, RecurrenceEditor, type Repeat } from "./RecurrenceEditor";
@@ -55,6 +56,8 @@ function initialForm(target: EditorTarget, detail: EventDetail | undefined, cale
       countdown: false,
       buffer_before: 0,
       buffer_after: 0,
+      travel_minutes: 0,
+      outdoor: false,
       ...target.draft,
       repeat: parseRepeat(target.draft.rrule ?? null, target.draft.shift_rule ?? null, start.slice(0, 10)),
     };
@@ -90,6 +93,8 @@ function initialForm(target: EditorTarget, detail: EventDetail | undefined, cale
     countdown: d.countdown,
     buffer_before: d.buffer_before,
     buffer_after: d.buffer_after,
+    travel_minutes: d.travel_minutes,
+    outdoor: d.outdoor,
     repeat: parseRepeat(d.rrule, d.shift_rule, start.slice(0, 10)),
   };
 }
@@ -116,6 +121,7 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
   const initial = useMemo(() => initialForm(target, detail, calendars, tz), [target, detail, calendars.length, tz]);
   const [form, setForm] = useState<Form | null>(initial);
   const [more, setMore] = useState(false);
+  const [snoozed, setSnoozed] = useState(false);
 
   useEffect(() => setForm(initial), [initial]);
   if (!form || !initial) {
@@ -324,7 +330,7 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
                 <Choice value={form.status === "cancelled" ? "confirmed" : form.status} onChange={(v) => set("status", v)} options={(["confirmed", "tentative"] as const).map((id) => ({ id, label: t(`cal.status.${id}`) }))} />
               </Group>
             </div>
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Field label={t("cal.color")}>
                 <div className="flex items-center gap-2">
                   <input className="input h-[38px] w-16 p-1" type="color" value={form.color ?? "#2f80ed"} onChange={(e) => set("color", e.target.value)} />
@@ -341,8 +347,12 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
               <Field label={t("cal.bufferAfter")}>
                 <input className="input" type="number" min={0} max={720} value={form.buffer_after} onChange={(e) => set("buffer_after", Math.max(0, Number(e.target.value) || 0))} />
               </Field>
-              <div className="flex items-end pb-2">
+              <Field label={t("cal.travel")}>
+                <input className="input" type="number" min={0} max={720} value={form.travel_minutes} onChange={(e) => set("travel_minutes", Math.max(0, Number(e.target.value) || 0))} />
+              </Field>
+              <div className="flex items-end gap-3 pb-2">
                 <Toggle label={t("cal.countdown")} checked={form.countdown} onChange={(v) => set("countdown", v)} />
+                <Toggle label={t("cal.outdoor")} checked={form.outdoor} onChange={(v) => set("outdoor", v)} />
               </div>
             </div>
             {!form.all_day && (
@@ -396,6 +406,22 @@ export function EventEditor({ target, tz, conflicts, onClose, onSave, onDelete, 
                 </button>
               </div>
             </Group>
+          </div>
+        )}
+
+        {target.kind === "edit" && (
+          <div className="space-y-3">
+            <button
+              type="button"
+              className="btn-ghost px-3 py-1.5 text-[12.5px]"
+              onClick={async () => {
+                const saved = await calApi.snooze(target.occ.id, 10, target.occ.recurrence_id);
+                if (saved) setSnoozed(true);
+              }}
+            >
+              {snoozed ? t("cal.snoozed") : t("cal.snooze")}
+            </button>
+            <MeetingPanel eventId={target.occ.master_id || target.occ.id} />
           </div>
         )}
 

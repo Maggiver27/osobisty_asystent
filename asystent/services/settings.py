@@ -116,8 +116,8 @@ def _regions(value: object) -> list[str]:
     return sorted(set(value))
 
 
-AI_CATEGORIES = ("tasks", "calendar", "shifts", "planner", "reminders", "delete")
-AI_DEFAULT_PERMISSIONS = {"tasks": "ask", "calendar": "ask", "shifts": "ask", "planner": "ask", "reminders": "auto", "delete": "ask"}
+AI_CATEGORIES = ("tasks", "calendar", "shifts", "planner", "reminders", "library", "delete")
+AI_DEFAULT_PERMISSIONS = {"tasks": "ask", "calendar": "ask", "shifts": "ask", "planner": "ask", "reminders": "auto", "library": "ask", "delete": "ask"}
 
 
 def _permissions(value: object) -> dict:
