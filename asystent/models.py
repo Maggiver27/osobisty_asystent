@@ -717,6 +717,34 @@ class LibraryItem(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class MailMessage(Base):
+    """List w skrzynce asystenta. Zostaje na tym komputerze; wysłanie przenosi go do „wysłane”, bez serwera poczty."""
+
+    __tablename__ = "mail_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    folder: Mapped[str] = mapped_column(String(20), default="drafts", index=True)  # inbox | drafts | sent
+    sender: Mapped[str] = mapped_column(String(200), default="")
+    recipient: Mapped[str] = mapped_column(String(200), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    unread: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class StoredFile(Base):
+    """Plik utworzony albo wgrany lokalnie (PDF, DOC, JPG i inne). Bajty leżą w katalogu danych."""
+
+    __tablename__ = "stored_files"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    media: Mapped[str] = mapped_column(String(80))
+    stored_name: Mapped[str] = mapped_column(String(80), unique=True)
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
 class MeetingNote(Base):
     """Agenda, notatki i ustalenia przypięte do wydarzenia (lokalnie, bez konta Zoom / Meet / Teams)."""
 
