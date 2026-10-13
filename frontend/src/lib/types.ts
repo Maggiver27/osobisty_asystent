@@ -122,6 +122,8 @@ export type Dashboard = {
     files: number;
     description: string;
     agenda: { title: string; minutes: number | null }[];
+    notes?: string;
+    decisions?: { text: string; quote?: string; kind: string; accepted?: boolean }[];
   } | null;
   commitments: { mine: Commitment[]; waiting: Commitment[]; follow_ups: Commitment[] };
   smart_planning: { suggestions: string[]; focus: { start: string; end: string; reason: string } | null };

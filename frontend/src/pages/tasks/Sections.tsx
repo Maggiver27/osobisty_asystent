@@ -21,16 +21,18 @@ import {
   type KeyResult,
   type PlanProposal,
 } from "../../lib/tasks";
+import { PeriodReport } from "./PeriodReport";
 
 // --- przegląd tygodnia ------------------------------------------------------------------------------
 
-export function ReviewSection({ onOpen }: { onOpen: (id: number) => void }) {
+export function ReviewSection({ onOpen, tz }: { onOpen: (id: number) => void; tz: string }) {
   const t = useT();
   const review = useReview();
   const [done, setDone] = useState<Set<string>>(new Set());
   if (review.isPending || !review.data) return <Loading />;
   return (
     <div className="space-y-3" data-testid="weekly-review">
+      <PeriodReport tz={tz} onOpen={onOpen} />
       <p className="text-[13px] text-text-dim">{t("t.review.intro", { n: review.data.completed_last_week })}</p>
       {review.data.steps.map((step) => (
         <section key={step.id} className={`glass p-3 ${done.has(step.id) ? "opacity-60" : ""}`}>

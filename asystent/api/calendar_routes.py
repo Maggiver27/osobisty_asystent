@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Calendar, EventCategory, EventTemplate, utcnow
-from ..services import agenda, events, ical, quickadd, settings
+from ..services import agenda, events, ical, meetings, quickadd, settings
 from ..services.changes import to_dict
 from .deps import get_db, require_session
 
@@ -28,6 +28,7 @@ class CalendarIn(BaseModel):
     color: str = Field(default="#2f80ed", max_length=20)
     timezone: str | None = None
     description: str = Field(default="", max_length=2000)
+    group_name: str = Field(default="", max_length=40)
     default_reminders: list[int] = []
     visible: bool = True
     caldav: bool = True
@@ -38,6 +39,7 @@ class CalendarPatch(BaseModel):
     color: str | None = Field(default=None, max_length=20)
     timezone: str | None = None
     description: str | None = Field(default=None, max_length=2000)
+    group_name: str | None = Field(default=None, max_length=40)
     default_reminders: list[int] | None = None
     visible: bool | None = None
     caldav: bool | None = None
@@ -57,6 +59,22 @@ class ImportIn(BaseModel):
     ics: str = Field(max_length=10 * 1024 * 1024)
 
 
+class CsvIn(BaseModel):
+    text: str = Field(max_length=10 * 1024 * 1024)
+
+
+class SnoozeIn(BaseModel):
+    minutes: int = Field(ge=1, le=1440)
+    recurrence_id: str = ""
+
+
+class MeetingIn(BaseModel):
+    agenda: list[dict] | None = None
+    notes: str | None = Field(default=None, max_length=20000)
+    transcript: str | None = Field(default=None, max_length=200000)
+    decisions: list[dict] | None = None
+
+
 class QuickIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     calendar_id: int | None = None
@@ -66,6 +84,7 @@ class NamedIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     color: str = Field(default="#38bdf8", max_length=20)
     icon: str = Field(default="", max_length=30)
+    default_reminders: list[int] | None = None
 
 
 class TemplateIn(BaseModel):
@@ -223,6 +242,38 @@ def quick(body: QuickIn, db: Session = Depends(get_db)) -> dict:
 # --- wydarzenia ---------------------------------------------------------------------------------------
 
 
+@router.post("/calendars/{calendar_id}/import.csv")
+def import_csv(calendar_id: int, body: CsvIn, db: Session = Depends(get_db)) -> dict:
+    return _errors(lambda: agenda.import_events_csv(db, body.text, calendar_id))
+
+
+@router.post("/events/{event_id}/snooze")
+def snooze(event_id: int, body: SnoozeIn, db: Session = Depends(get_db)) -> dict:
+    return events.event_dict(db, _errors(lambda: events.snooze_reminder(db, event_id, body.minutes, body.recurrence_id)))
+
+
+@router.get("/events/{event_id}/meeting")
+def get_meeting(event_id: int, db: Session = Depends(get_db)) -> dict:
+    _errors(lambda: events.get_event(db, event_id))
+    return meetings.for_event(db, event_id) or {"event_id": event_id, "agenda": [], "notes": "", "transcript": "", "decisions": []}
+
+
+@router.put("/events/{event_id}/meeting")
+def put_meeting(event_id: int, body: MeetingIn, db: Session = Depends(get_db)) -> dict:
+    payload = body.model_dump(exclude_none=True)
+    return _errors(lambda: meetings.save(db, event_id, payload))
+
+
+@router.post("/events/{event_id}/meeting/extract")
+def extract_meeting(event_id: int, db: Session = Depends(get_db)) -> dict:
+    return _errors(lambda: meetings.extract(db, event_id))
+
+
+@router.post("/events/{event_id}/meeting/accept")
+def accept_meeting(event_id: int, db: Session = Depends(get_db)) -> dict:
+    return _errors(lambda: meetings.accept(db, event_id))
+
+
 @router.get("/events/{event_id}")
 def get_event(event_id: int, db: Session = Depends(get_db)) -> dict:
     return events.event_dict(db, _errors(lambda: events.get_event(db, event_id)))
@@ -235,7 +286,8 @@ def create_event(data: dict, db: Session = Depends(get_db)) -> dict:
         data["calendar_id"] = events.calendars(db)[0].id
     if "reminders" not in data:
         calendar = _errors(lambda: events.get_calendar(db, data["calendar_id"]))
-        data["reminders"] = calendar.default_reminders
+        category = db.get(EventCategory, data["category_id"]) if data.get("category_id") else None
+        data["reminders"] = (category.default_reminders if category is not None and category.default_reminders else calendar.default_reminders)
     return events.event_dict(db, _errors(lambda: events.create_event(db, data)))
 
 

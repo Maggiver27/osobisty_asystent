@@ -42,6 +42,7 @@ function CalendarItem({ calendar }: { calendar: CalendarRow }) {
   const t = useT();
   const actions = useCalActions();
   const [name, setName] = useState(calendar.name);
+  const [group, setGroup] = useState(calendar.group_name ?? "");
   const [reminders, setReminders] = useState(calendar.default_reminders.join(", "));
   const [imported, setImported] = useState<string | null>(null);
   const shareUrl = calendar.share_token ? `${window.location.origin}/ics/cal/${calendar.share_token}.ics` : null;
@@ -57,6 +58,7 @@ function CalendarItem({ calendar }: { calendar: CalendarRow }) {
       <div className="flex flex-wrap items-center gap-2">
         <input type="color" className="h-8 w-10 rounded border border-line bg-transparent" aria-label={t("cal.color")} value={calendar.color} onChange={(e) => actions.run(() => calApi.patchCalendar(calendar.id, { color: e.target.value }))} />
         <input className="input min-w-0 flex-1" aria-label={t("cal.name")} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== calendar.name && actions.run(() => calApi.patchCalendar(calendar.id, { name: name.trim() }))} />
+        <input className="input w-28" aria-label={t("cal.group")} placeholder={t("cal.group")} value={group} maxLength={40} onChange={(e) => setGroup(e.target.value)} onBlur={() => group !== (calendar.group_name ?? "") && actions.run(() => calApi.patchCalendar(calendar.id, { group_name: group.trim() }))} />
         {calendar.kind === "subscription" && <span className="chip border-line text-text-dim">{t("cal.subscription")}</span>}
         <button
           type="button"
@@ -102,6 +104,22 @@ function CalendarItem({ calendar }: { calendar: CalendarRow }) {
                 const file = e.target.files?.[0];
                 e.target.value = "";
                 if (file) void importFile(file);
+              }}
+            />
+          </label>
+        )}
+        {calendar.kind === "local" && (
+          <label className="btn-ghost cursor-pointer px-3 py-1.5 text-[12.5px]">
+            <Upload className="h-4 w-4" /> {t("cal.importCsv")}
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void file.text().then((text) => actions.run(() => calApi.importCsv(calendar.id, text)));
               }}
             />
           </label>

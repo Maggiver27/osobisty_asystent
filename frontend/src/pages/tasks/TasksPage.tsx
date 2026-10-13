@@ -215,7 +215,7 @@ export function TasksPage({ settings }: { settings: Settings }) {
         {selecting && selected.size > 0 && <BulkBar ids={[...selected]} projects={data.projects} run={actions.run} onDone={() => setSelected(new Set())} />}
         <ErrorText>{actions.error}</ErrorText>
 
-        {section === "review" && <ReviewSection onOpen={open} />}
+        {section === "review" && <ReviewSection onOpen={open} tz={tz} />}
         {section === "planner" && <PlannerSection tz={tz} />}
         {section === "habits" && <HabitsSection />}
         {section === "goals" && <GoalsSection />}

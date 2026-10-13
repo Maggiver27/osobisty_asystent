@@ -79,11 +79,36 @@ def holiday_layer(holidays, start: datetime, end: datetime, zone: ZoneInfo, regi
     return [h.as_dict() for h in found]
 
 
-def conflicts(items: list[dict], shift_items: list[dict], sleep: list[dict]) -> dict[str, list[dict]]:
-    """Kolizje zajętych wydarzeń: z innymi wydarzeniami, z moją zmianą i ze snem po nocce. Klucz: id:recurrence_id."""
+def _leave_bounds(item: dict, zone: ZoneInfo) -> tuple[str, str] | None:
+    """Urlop i chorobowe blokują cały dzień, także gdy grafik nie ma godzin."""
+    if item.get("start") and item.get("end"):
+        return item["start"], item["end"]
+    if not item.get("date"):
+        return None
+    start, end = _day_bounds(date.fromisoformat(item["date"]), zone)
+    return start.isoformat(), end.isoformat()
+
+
+def conflicts(items: list[dict], shift_items: list[dict], sleep: list[dict], zone: ZoneInfo | None = None) -> dict[str, list[dict]]:
+    """Kolizje zajętych wydarzeń: z innymi wydarzeniami, zmianą, urlopem i snem po nocce.
+
+    Dojazd (travel_minutes) wydłuża wydarzenie do tyłu, więc spóźnienie na zmianę też jest kolizją.
+    Klucz: id:recurrence_id.
+    """
+    zone = zone or ZoneInfo("UTC")
     timed = [i for i in items if not i["all_day"] and i["busy"] != "free" and i["status"] != "cancelled"]
-    blocks = [{"type": "event", "key": f"{i['id']}:{i['recurrence_id']}", "title": i["summary"], "start": i["start"], "end": i["end"]} for i in timed]
+    blocks = []
+    for item in timed:
+        start = datetime.fromisoformat(item["start"]) - timedelta(minutes=int(item.get("travel_minutes") or 0))
+        blocks.append({"type": "event", "key": f"{item['id']}:{item['recurrence_id']}", "title": item["summary"], "start": start.isoformat(), "end": item["end"]})
     blocks += [{"type": "shift", "key": None, "title": f"{s['name']} ({s['code']})", "start": s["start"], "end": s["end"]} for s in shift_items if s["mine"] and s["kind"] in WORK_KINDS and s["start"]]
+    for item in shift_items:
+        if not item["mine"] or item["kind"] not in {"leave", "sick"}:
+            continue
+        bounds = _leave_bounds(item, zone)
+        if bounds is None:
+            continue
+        blocks.append({"type": "leave", "key": None, "title": item["name"], "start": bounds[0], "end": bounds[1]})
     blocks += [{"type": "sleep", "key": None, "title": "sen po nocce", "start": s["start"], "end": s["end"]} for s in sleep]
     parsed = sorted(((datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"]), b) for b in blocks), key=lambda x: x[0])
     result: dict[str, list[dict]] = defaultdict(list)
@@ -100,6 +125,32 @@ def conflicts(items: list[dict], shift_items: list[dict], sleep: list[dict]) -> 
     return dict(result)
 
 
+def task_layer(db: Session, start: datetime, end: datetime, zone: ZoneInfo) -> list[dict]:
+    """Zadania z terminem w zakresie — widoczne na siatce kalendarza (KAL-34)."""
+    from . import tasks as T  # noqa: PLC0415
+
+    first, last = start.astimezone(zone).date(), end.astimezone(zone).date()
+    found = []
+    for task in T.all_tasks(db):
+        if not task.due or task.completed_at is not None or task.status in ("done", "cancelled"):
+            continue
+        day = T.due_day(task)
+        if day is None or day < first or day >= last:
+            continue
+        found.append({
+            "id": task.id,
+            "title": task.title,
+            "due": task.due,
+            "priority": task.priority,
+            "all_day": "T" not in task.due,
+            "block_event_id": task.block_event_id,
+            "project_id": task.project_id,
+            "estimate_minutes": task.estimate_minutes,
+        })
+    found.sort(key=lambda t: (t["due"], t["priority"], t["id"]))
+    return found
+
+
 def view(db: Session, holidays, start: datetime, end: datetime, calendar_ids: list[int] | None = None, layers: bool = True) -> dict:
     """Wszystko, czego potrzebuje widok kalendarza w zakresie."""
     zone = ZoneInfo(settings.get(db, "location.timezone"))
@@ -113,10 +164,11 @@ def view(db: Session, holidays, start: datetime, end: datetime, calendar_ids: li
         "start": start.isoformat(),
         "end": end.isoformat(),
         "events": items,
+        "tasks": task_layer(db, start, end, zone),
         "shifts": shift_items,
         "sleep": sleep,
         "holidays": holiday_layer(holidays, start, end, zone, settings.get(db, "calendar.holidays")) if layers else [],
-        "conflicts": conflicts(items, shift_items, sleep),
+        "conflicts": conflicts(items, shift_items, sleep, zone),
     }
 
 
@@ -206,6 +258,78 @@ def events_csv(db: Session, start: datetime, end: datetime, calendar_ids: list[i
     return "\ufeff" + buffer.getvalue()
 
 
+def import_events_csv(db: Session, text: str, calendar_id: int) -> dict:
+    """Import wystąpień z CSV w tym samym układzie co eksport. Jeden wiersz = jedno wydarzenie."""
+    calendar = events.get_calendar(db, calendar_id)
+    if calendar.kind != "local":
+        raise events.EventError("import CSV tylko do kalendarza lokalnego")
+    sample = text.lstrip("\ufeff")
+    if not sample.strip():
+        return {"events": 0, "skipped": 0, "errors": []}
+    reader = csv.DictReader(io.StringIO(sample))
+    if reader.fieldnames is None:
+        raise events.EventError("plik CSV nie ma nagłówka")
+    names = {name.strip(): name for name in reader.fieldnames}
+    required = "Tytuł" if "Tytuł" in names else "summary" if "summary" in names else None
+    if required is None:
+        raise events.EventError("CSV potrzebuje kolumny Tytuł")
+    start_key = names.get("Początek") or names.get("start")
+    end_key = names.get("Koniec") or names.get("end")
+    if start_key is None:
+        raise events.EventError("CSV potrzebuje kolumny Początek")
+    categories = {c.name.casefold(): c.id for c in db.scalars(select(EventCategory))}
+    created, skipped, errors = 0, 0, []
+    for index, row in enumerate(reader, start=2):
+        title = (row.get(names[required]) or "").strip().lstrip("'")
+        if not title:
+            skipped += 1
+            continue
+        raw_start = (row.get(start_key) or "").strip()
+        raw_end = (row.get(end_key) or "").strip() if end_key else ""
+        all_day = (row.get(names.get("Cały dzień", "")) or "").strip().casefold() in {"tak", "yes", "true", "1"}
+        try:
+            start = _csv_moment(raw_start, all_day)
+            end = _csv_moment(raw_end, all_day) if raw_end else ""
+            category_name = (row.get(names.get("Kategoria", "")) or "").strip().lstrip("'")
+            data = {
+                "calendar_id": calendar.id,
+                "summary": title,
+                "start": start,
+                "end": end or None,
+                "all_day": all_day,
+                "location": (row.get(names.get("Miejsce", "")) or "").strip().lstrip("'"),
+                "description": (row.get(names.get("Opis", "")) or "").strip().lstrip("'"),
+                "url": (row.get(names.get("Link", "")) or "").strip().lstrip("'"),
+                "tz": calendar.timezone,
+            }
+            status = (row.get(names.get("Status", "")) or "").strip()
+            busy = (row.get(names.get("Zajętość", "")) or "").strip()
+            if status in ("confirmed", "tentative", "cancelled"):
+                data["status"] = status
+            if busy in ("busy", "free", "oof"):
+                data["busy"] = busy
+            if category_name and category_name.casefold() in categories:
+                data["category_id"] = categories[category_name.casefold()]
+            events.create_event(db, {k: v for k, v in data.items() if v is not None})
+            created += 1
+        except (events.EventError, ValueError) as error:
+            errors.append(f"wiersz {index}: {error}")
+            if len(errors) >= 20:
+                break
+    return {"events": created, "skipped": skipped, "errors": errors}
+
+
+def _csv_moment(value: str, all_day: bool) -> str:
+    text = value.strip().lstrip("'")
+    if not text:
+        raise ValueError("brak daty")
+    if all_day or len(text) == 10:
+        return date.fromisoformat(text[:10]).isoformat()
+    normalized = text.replace(" ", "T")
+    parsed = datetime.fromisoformat(normalized)
+    return parsed.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 MEETING_LINK = re.compile(r"https?://[^\s<>\"']*(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com)[^\s<>\"']*", re.IGNORECASE)
 PLATFORMS = {"meet.google.com": "meet", "zoom.us": "zoom", "teams.microsoft.com": "teams", "teams.live.com": "teams"}
 AGENDA_LINE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+(.+?)(?:\s*[(\[]?\s*(\d{1,3})\s*min\s*[)\]]?)?\s*$", re.IGNORECASE)
@@ -245,6 +369,11 @@ def next_meeting(db: Session, now: datetime | None = None, days: int = 7) -> dic
         if not url and not people:
             continue
         points, description = _agenda_points(event.description)
+        from . import meetings  # noqa: PLC0415
+
+        note = meetings.for_event(db, event.id)
+        if note is not None and note["agenda"]:
+            points = note["agenda"]
         return {
             "id": event.id,
             "title": event.summary,
@@ -257,6 +386,8 @@ def next_meeting(db: Session, now: datetime | None = None, days: int = 7) -> dic
             "files": len(event.links or []),
             "description": description,
             "agenda": points,
+            "notes": note["notes"] if note else "",
+            "decisions": note["decisions"] if note else [],
         }
     return None
 

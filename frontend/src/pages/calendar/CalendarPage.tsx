@@ -8,6 +8,7 @@ import { ErrorBox, Loading } from "../../components/States";
 import { capitalize, dayKey, formatTime } from "../../lib/format";
 import {
   calApi,
+  instantFor,
   localString,
   occurrenceKey,
   useCalActions,
@@ -26,6 +27,7 @@ import {
 import { addDays, addMonths, dayLabel, monthGrid, monthStart, sameMonth, type Day } from "../../lib/days";
 import { useLang, useT, type TranslationKey } from "../../lib/i18n";
 import { useUpdateSettings } from "../../lib/queries";
+import { taskApi } from "../../lib/tasks";
 import type { Settings } from "../../lib/types";
 import { useNow } from "../../lib/useNow";
 import { useDailyWeather } from "./DayWeather";
@@ -182,6 +184,31 @@ export function CalendarPage({ settings }: { settings: Settings }) {
     return move(occ, shiftLocal(occ.start), shiftLocal(occ.end));
   }
 
+  async function placeTask(taskId: number, day: string, minutes?: number) {
+    const task = raw.data?.tasks?.find((item) => item.id === taskId);
+    const estimate = task?.estimate_minutes && task.estimate_minutes > 0 ? task.estimate_minutes : 60;
+    await actions.run(async () => {
+      if (minutes == null) {
+        await taskApi.update(taskId, { due: day });
+        return;
+      }
+      await taskApi.update(taskId, { due: localString(day, minutes) });
+      if (!task?.block_event_id) {
+        await taskApi.applyPlan([
+          {
+            kind: "task",
+            task_id: taskId,
+            title: task?.title ?? t("cal.taskOnGrid"),
+            start: instantFor(day, minutes, tz).toISOString(),
+            end: instantFor(day, Math.min(1440, minutes + estimate), tz).toISOString(),
+            minutes: estimate,
+            reason: "kalendarz",
+          },
+        ]);
+      }
+    });
+  }
+
   const create = (draft: Draft) => setTarget({ kind: "new", draft: { start: draft.start, end: draft.end, all_day: draft.allDay } });
   const open = (occ: Occurrence) => setTarget({ kind: "edit", occ });
   const title =
@@ -270,6 +297,7 @@ export function CalendarPage({ settings }: { settings: Settings }) {
             onOpen={open}
             onMove={move}
             onDayClick={(day) => (setAnchor(day), setView("day"))}
+            onDropTask={(taskId, day, minutes) => void placeTask(taskId, day, minutes)}
           />
         )}
         {view === "month" && (
@@ -285,6 +313,7 @@ export function CalendarPage({ settings }: { settings: Settings }) {
             onCreateDay={(day) => create({ start: `${day}T09:00:00`, end: `${day}T10:00:00`, allDay: false })}
             onDayClick={(day) => (setAnchor(day), setView("day"))}
             onMoveDays={moveDays}
+            onDropTask={(task, day) => void actions.run(() => taskApi.update(task.id, { due: task.all_day ? day : `${day}T${task.due.slice(11, 19)}` }))}
           />
         )}
         {view === "year" && <YearCalendar year={anchor.slice(0, 4)} data={data.data} tz={tz} today={today} onMonth={(m) => (setAnchor(m), setView("month"))} />}
@@ -378,7 +407,7 @@ function CalendarLayers({ settings }: { settings: Settings }) {
       {calendars.map((c) => (
         <label key={c.id} className="flex cursor-pointer items-center gap-2 text-[13px]">
           <input type="checkbox" className="h-4 w-4" style={{ accentColor: c.color }} checked={c.visible} onChange={(e) => actions.run(() => calApi.patchCalendar(c.id, { visible: e.target.checked }))} />
-          <span className="truncate">{c.name}</span>
+          <span className="truncate">{c.group_name ? `${c.group_name} · ${c.name}` : c.name}</span>
         </label>
       ))}
       <div className="border-t border-line pt-2">

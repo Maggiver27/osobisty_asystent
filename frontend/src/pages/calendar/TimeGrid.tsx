@@ -25,6 +25,7 @@ type Props = {
   onOpen: (occ: Occurrence) => void;
   onMove: (occ: Occurrence, start: string, end: string) => void;
   onDayClick: (day: Day) => void;
+  onDropTask?: (taskId: number, day: Day, minutes: number) => void;
 };
 
 type Drag =
@@ -32,7 +33,7 @@ type Drag =
   | { kind: "move"; occ: Occurrence; grabOffset: number; day: Day; start: number; length: number; moved: boolean }
   | { kind: "resize"; occ: Occurrence; day: Day; start: number; end: number };
 
-export function TimeGrid({ days, data, tz, secondTz, today, now, weather, onCreate, onOpen, onMove, onDayClick }: Props) {
+export function TimeGrid({ days, data, tz, secondTz, today, now, weather, onCreate, onOpen, onMove, onDayClick, onDropTask }: Props) {
   const lang = useLang();
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<Map<Day, HTMLDivElement>>(new Map());
@@ -227,6 +228,7 @@ export function TimeGrid({ days, data, tz, secondTz, today, now, weather, onCrea
                 onEventDown={startMove}
                 onResizeDown={startResize}
                 onOpen={onOpen}
+                onDropTask={onDropTask}
               />
             ))}
           </div>
@@ -257,9 +259,10 @@ type ColumnProps = {
   onEventDown: (occ: Occurrence, day: Day, start: number, e: ReactPointerEvent) => void;
   onResizeDown: (occ: Occurrence, day: Day, start: number, e: ReactPointerEvent) => void;
   onOpen: (occ: Occurrence) => void;
+  onDropTask?: (taskId: number, day: Day, minutes: number) => void;
 };
 
-function DayColumn({ day, data, tz, isToday, nowMinutes, drag, register, onPointerDown, onEventDown, onResizeDown, onOpen }: ColumnProps) {
+function DayColumn({ day, data, tz, isToday, nowMinutes, drag, register, onPointerDown, onEventDown, onResizeDown, onOpen, onDropTask }: ColumnProps) {
   const t = useT();
   const segments = layoutDay(
     (data?.events ?? [])
@@ -285,6 +288,17 @@ function DayColumn({ day, data, tz, isToday, nowMinutes, drag, register, onPoint
       ref={register}
       data-day={day}
       onPointerDown={onPointerDown}
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.types].includes("text/task")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const taskId = Number(e.dataTransfer.getData("text/task"));
+        if (!taskId || !onDropTask) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = e.currentTarget.getBoundingClientRect();
+        onDropTask(taskId, day, snap(((e.clientY - rect.top) / MIN) | 0));
+      }}
       className={`relative border-l border-line/60 ${isToday ? "bg-accent/[0.05]" : ""}`}
       style={{ backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR - 1}px, rgb(80 160 255 / 0.10) ${HOUR - 1}px, rgb(80 160 255 / 0.10) ${HOUR}px)` }}
     >
@@ -309,9 +323,13 @@ function DayColumn({ day, data, tz, isToday, nowMinutes, drag, register, onPoint
         const pos = { left: `calc(${seg.col * width}% + 1px)`, width: `calc(${width}% - 3px)` };
         const hatch = `repeating-linear-gradient(45deg, ${seg.occ.color}55 0 4px, transparent 4px 8px)`;
         const bands = [];
+        if (seg.occ.travel_minutes > 0 && !seg.continuesBefore) {
+          const top = Math.max(0, seg.start - seg.occ.travel_minutes);
+          bands.push({ key: "travel", top, height: seg.start - top });
+        }
         if (seg.occ.buffer_before > 0 && !seg.continuesBefore) {
-          const top = Math.max(0, seg.start - seg.occ.buffer_before);
-          bands.push({ key: "before", top, height: seg.start - top });
+          const top = Math.max(0, seg.start - seg.occ.buffer_before - (seg.occ.travel_minutes || 0));
+          bands.push({ key: "before", top, height: seg.start - (seg.occ.travel_minutes || 0) - top });
         }
         if (seg.occ.buffer_after > 0 && !seg.continuesAfter) {
           bands.push({ key: "after", top: seg.end, height: Math.min(1440, seg.end + seg.occ.buffer_after) - seg.end });
