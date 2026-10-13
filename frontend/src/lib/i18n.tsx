@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 
 import type { Lang } from "./format";
 import { aiEn, aiPl } from "./i18n-ai";
+import { libraryEn, libraryPl } from "./i18n-library";
 import { calendarEn, calendarPl } from "./i18n-calendar";
 import { shiftsEn, shiftsPl } from "./i18n-shifts";
 import { tasksEn, tasksPl } from "./i18n-tasks";
@@ -11,6 +12,7 @@ const pl = {
   ...calendarPl,
   ...tasksPl,
   ...aiPl,
+  ...libraryPl,
   "brand.subtitle": "Osobisty system AI",
   "hero.title": "Osobisty asystent",
   "hero.subtitle": "Planowanie, komunikacja i zobowiązania",
@@ -173,6 +175,7 @@ const en: Record<Key, string> = {
   ...calendarEn,
   ...tasksEn,
   ...aiEn,
+  ...libraryEn,
   "brand.subtitle": "Personal AI system",
   "hero.title": "Personal assistant",
   "hero.subtitle": "Executive planning, communication, and commitments",

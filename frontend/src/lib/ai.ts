@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { api } from "./api";
 
-export type AiCategory = "tasks" | "calendar" | "shifts" | "planner" | "reminders" | "delete";
+export type AiCategory = "tasks" | "calendar" | "shifts" | "planner" | "reminders" | "library" | "delete";
 export type AiPermission = "off" | "ask" | "auto";
 export type ActionStatus = "pending" | "executed" | "rejected" | "failed" | "expired";
 
@@ -91,7 +91,7 @@ export type NextAction = { zrodlo: string; rada?: string; minut_do_zmiany?: numb
 export type RotaRow = { day: string; code: string; current: string; changed: boolean };
 export type RotaPreview = { calendar_id: number; model: string; note: string | null; rows: RotaRow[]; problems: string[]; mode: string };
 
-export const CATEGORIES: AiCategory[] = ["tasks", "calendar", "shifts", "planner", "reminders", "delete"];
+export const CATEGORIES: AiCategory[] = ["tasks", "calendar", "shifts", "planner", "reminders", "library", "delete"];
 
 export const useAiStatus = (enabled = true) => useQuery({ queryKey: ["ai", "status"], queryFn: () => api<AiStatus>("/api/ai/status"), refetchInterval: 60_000, enabled });
 export const useConversations = () => useQuery({ queryKey: ["ai", "conversations"], queryFn: () => api<Conversation[]>("/api/ai/conversations") });

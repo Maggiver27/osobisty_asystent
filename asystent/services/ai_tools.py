@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from . import agenda, events, planner, quickadd, settings, shifts, taskquery
+from . import agenda, events, library, planner, quickadd, settings, shifts, taskquery
 from . import tasks as T
 from .ai_llm import ToolSpec
 
@@ -478,6 +478,87 @@ def _exec_plan(ctx: Ctx, data: dict) -> dict:
     return {"events": planner.apply(ctx.db, data["proposals"], source=SOURCE)}
 
 
+def szukaj(ctx: Ctx, args: dict) -> dict:
+    try:
+        hits = library.search(ctx.db, str(args.get("tekst") or ""))
+    except library.LibraryError as error:
+        raise ToolError(str(error)) from error
+    if ctx.cloud:
+        hits = [hit for hit in hits if hit["kind"] != "memory"]
+    return {"zrodlo": "biblioteka, zadania, kalendarz", "wyniki": hits}
+
+
+def pokaz_biblioteke(ctx: Ctx, args: dict) -> dict:
+    kind = str(args.get("rodzaj") or "note")
+    try:
+        rows = library.items(ctx.db, kind)
+    except library.LibraryError as error:
+        raise ToolError(str(error)) from error
+    if ctx.cloud and kind == "memory":
+        rows = []
+    return {"zrodlo": "biblioteka", "rodzaj": kind, "wpisy": rows[:40]}
+
+
+_LIBRARY_EXTRA = {
+    "folder": "folder",
+    "tagi": "tags",
+    "zrodlo": "source",
+    "opcje": "options",
+    "zrodla": "sources",
+    "email": "email",
+    "telefon": "phone",
+    "firma": "company",
+    "urodziny": "birthday",
+    "lista": "list",
+    "miejsce": "place",
+    "od": "start",
+    "do_dnia": "end",
+    "kiedy": "when",
+    "kto": "who",
+    "nastepny": "next",
+}
+
+
+def zapisz_wpis(ctx: Ctx, args: dict) -> tuple[str, dict]:
+    extra = {field: args[name] for name, field in _LIBRARY_EXTRA.items() if args.get(name)}
+    if "vip" in args:
+        extra["vip"] = args["vip"]
+    if "zrobione" in args:
+        extra["done"] = args["zrobione"]
+    if args.get("rodzaj_zdrowia"):
+        extra["kind"] = args["rodzaj_zdrowia"]
+    try:
+        data = library.clean(str(args["rodzaj"]), str(args["tytul"]), str(args.get("tresc") or ""), extra)
+    except library.LibraryError as error:
+        raise ToolError(str(error)) from error
+    if args.get("id"):
+        data["item_id"] = int(args["id"])
+    label = data["title"]
+    return f"Zapis w bibliotece ({data['kind']}): {label}", data
+
+
+def _exec_save_item(ctx: Ctx, data: dict) -> dict:
+    try:
+        return library.save(ctx.db, data["kind"], data["title"], data["body"], data["extra"], data.get("item_id"))
+    except library.LibraryError as error:
+        raise ToolError(str(error)) from error
+
+
+def usun_wpis(ctx: Ctx, args: dict) -> tuple[str, dict]:
+    row = ctx.db.get(library.LibraryItem, int(args["id"]))
+    if row is None or row.deleted_at is not None:
+        raise ToolError("nie ma takiego wpisu")
+    return f"Usuń z biblioteki ({row.kind}): {row.title}", {"id": row.id}
+
+
+def _exec_remove_item(ctx: Ctx, data: dict) -> dict:
+    try:
+        library.remove(ctx.db, int(data["id"]))
+    except library.LibraryError as error:
+        raise ToolError(str(error)) from error
+    return {"deleted": data["id"]}
+
+
 TOOLS: dict[str, Tool] = {
     tool.spec.name: tool
     for tool in [
@@ -525,6 +606,55 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(ToolSpec("przypomnij", "Przypomnienie na telefon o wskazanej porze (kiedy: RRRR-MM-DDTGG:MM).", _schema({"tekst": S, "kiedy": S}, ["tekst", "kiedy"])), "action", przypomnij, "reminders", _exec_create_task),
         Tool(ToolSpec("zaplanuj", "Ułóż zadania i nawyki w wolnym czasie na najbliższe dni (bloki w kalendarzu).", _schema({"dni": I})), "action", zaplanuj, "planner", _exec_plan),
+        Tool(ToolSpec("szukaj", "Szukaj w notatkach, kontaktach, pamięci, zakupach, zadaniach i kalendarzu.", _schema({"tekst": S}, ["tekst"])), "read", szukaj),
+        Tool(
+            ToolSpec(
+                "pokaz_biblioteke",
+                "Lista wpisów jednego rodzaju: note, document, memory, decision, research, learning, agent, contact, shopping, trip, health, home.",
+                _schema({"rodzaj": {"type": "string", "enum": list(library.KINDS)}}),
+            ),
+            "read",
+            pokaz_biblioteke,
+        ),
+        Tool(
+            ToolSpec(
+                "zapisz_wpis",
+                "Zapisz albo popraw wpis w bibliotece (notatka, kontakt, pamięć, zakupy, podróż, zdrowie, dom, decyzja, research, nauka, agent). id podajesz tylko przy poprawce.",
+                _schema(
+                    {
+                        "rodzaj": {"type": "string", "enum": list(library.KINDS)},
+                        "tytul": S,
+                        "tresc": S,
+                        "id": I,
+                        "folder": S,
+                        "tagi": S,
+                        "zrodlo": S,
+                        "opcje": S,
+                        "zrodla": S,
+                        "email": S,
+                        "telefon": S,
+                        "firma": S,
+                        "urodziny": S,
+                        "vip": B,
+                        "lista": S,
+                        "zrobione": B,
+                        "miejsce": S,
+                        "od": S,
+                        "do_dnia": S,
+                        "kiedy": S,
+                        "rodzaj_zdrowia": {"type": "string", "enum": ["visit", "med"]},
+                        "kto": S,
+                        "nastepny": S,
+                    },
+                    ["rodzaj", "tytul"],
+                ),
+            ),
+            "action",
+            zapisz_wpis,
+            "library",
+            _exec_save_item,
+        ),
+        Tool(ToolSpec("usun_wpis", "Usuń wpis z biblioteki (id z szukaj albo pokaz_biblioteke).", _schema({"id": I}, ["id"])), "action", usun_wpis, "delete", _exec_remove_item),
     ]
 }
 

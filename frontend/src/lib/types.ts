@@ -11,7 +11,7 @@ export type Settings = {
   "ai.model": string;
   "ai.vision_model": string;
   "ai.protocol": "auto" | "native" | "json";
-  "ai.permissions": Record<"tasks" | "calendar" | "shifts" | "planner" | "reminders" | "delete", "off" | "ask" | "auto">;
+  "ai.permissions": Record<"tasks" | "calendar" | "shifts" | "planner" | "reminders" | "library" | "delete", "off" | "ask" | "auto">;
   "ai.style": "short" | "detailed";
   "ai.briefing_ai": boolean;
   "ai.cloud_key": string;

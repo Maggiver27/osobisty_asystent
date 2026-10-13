@@ -133,7 +133,7 @@ export function AiSettings({ settings: saved }: { settings: Settings }) {
                         className="accent-[#2f80ed]"
                         name={`perm-${category}`}
                         aria-label={`${t(`ai.cat.${category}`)}: ${t(`ai.perm.${p}`)}`}
-                        checked={permissions[category] === p}
+                        checked={(permissions[category] ?? "ask") === p}
                         onChange={() => save({ "ai.permissions": { ...permissions, [category]: p } })}
                       />
                     )}

@@ -702,6 +702,21 @@ class AiUsage(Base):
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
 
 
+class LibraryItem(Base):
+    """Lokalny wpis bez kont zewnętrznych: notatka, kontakt, pamięć, zakupy, podróż i reszta biblioteki."""
+
+    __tablename__ = "library_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    extra: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class MeetingNote(Base):
     """Agenda, notatki i ustalenia przypięte do wydarzenia (lokalnie, bez konta Zoom / Meet / Teams)."""
 
